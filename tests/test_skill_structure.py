@@ -1,6 +1,8 @@
+import re
 from pathlib import Path
 
-SKILL_ROOT = Path(__file__).resolve().parents[1] / "skills/project-technical-mentor"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SKILL_ROOT = REPO_ROOT / "skills/project-technical-mentor"
 
 
 def test_references_and_templates_exist():
@@ -64,3 +66,24 @@ def test_resources_index_template_has_version_and_source_columns():
         "核验日期",
     ]:
         assert marker in content, f"Missing marker in resources-index.md: {marker}"
+
+
+def test_skill_md_frontmatter_commands_and_links():
+    skill_md = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    assert skill_md.startswith("---\n")
+    assert "name: project-technical-mentor" in skill_md
+    assert "description:" in skill_md
+    for cmd in ["init", "update", "add", "supplement"]:
+        assert f"`{cmd}`" in skill_md, f"Missing command documentation: {cmd}"
+    # Every referenced local path in references/, templates/, scripts/ must exist
+    refs = re.findall(r"(?:references|templates|scripts)/[A-Za-z0-9_.-]+", skill_md)
+    assert len(refs) >= 10
+    for rel in set(refs):
+        assert (SKILL_ROOT / rel).is_file(), f"Broken reference in SKILL.md: {rel}"
+
+
+def test_root_readme_covers_codex_and_antigravity():
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert "Codex" in readme
+    assert "Antigravity" in readme
+    assert "skills/project-technical-mentor" in readme
