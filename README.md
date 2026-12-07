@@ -51,15 +51,15 @@ cp -r skills/project-technical-mentor <target-repo>/.codex/skills/project-techni
 可安装到用户全局目录或工作区本地目录：
 
 ```bash
-# 全局安装（推荐）
-mkdir -p ~/.gemini/antigravity/skills
-cp -r skills/project-technical-mentor ~/.gemini/antigravity/skills/project-technical-mentor
-# 或使用软链接：
-# ln -s /path/to/LearnByProject/skills/project-technical-mentor ~/.gemini/antigravity/skills/project-technical-mentor
+# 全局安装（推荐，适用于本机所有工作区）
+mkdir -p ~/.gemini/config/skills
+ln -sfn /path/to/LearnByProject/skills/project-technical-mentor ~/.gemini/config/skills/project-technical-mentor
+# 或直接复制：
+# cp -r skills/project-technical-mentor ~/.gemini/config/skills/project-technical-mentor
 
 # 或仅安装到单个工作区
-mkdir -p <target-repo>/.agent/skills
-cp -r skills/project-technical-mentor <target-repo>/.agent/skills/project-technical-mentor
+mkdir -p <target-repo>/.agents/skills
+cp -r skills/project-technical-mentor <target-repo>/.agents/skills/project-technical-mentor
 ```
 
 安装后，在目标项目中通过 Antigravity (agy) 直接调用 `project-technical-mentor` 即可。
