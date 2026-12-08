@@ -5,43 +5,51 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 SKILL_ROOT = REPO_ROOT / "skills/project-technical-mentor"
 
 
-def test_references_and_templates_exist():
+def test_references_templates_scripts_and_changelog_exist():
     expected = [
+        "CHANGELOG.md",
         "references/teaching-style.md",
         "references/official-docs-policy.md",
         "references/source-grounding-and-commits.md",
         "references/manifest-and-incremental.md",
         "templates/readme-guide.md",
         "templates/resources-index.md",
-        "templates/tech-manual.md",
+        "templates/lesson-guide.md",
         "templates/optimization-note.md",
+        "scripts/scan_repo.py",
+        "scripts/diff_manifest.py",
+        "scripts/export_snapshots.py",
     ]
     for rel in expected:
         p = SKILL_ROOT / rel
         assert p.is_file() and p.stat().st_size > 100, f"Missing or empty: {rel}"
+    assert not (SKILL_ROOT / "templates/tech-manual.md").exists()
 
 
-def test_tech_manual_template_has_protection_markers_and_required_sections():
-    content = (SKILL_ROOT / "templates/tech-manual.md").read_text(encoding="utf-8")
+def test_lesson_guide_template_has_protection_markers_and_required_sections():
+    content = (SKILL_ROOT / "templates/lesson-guide.md").read_text(encoding="utf-8")
     for marker in [
-        "last_synced_commit:",
+        "lesson_id:",
+        "snapshot_dir:",
         "<!-- USER_SUPPLEMENTS_START -->",
         "<!-- USER_SUPPLEMENTS_END -->",
-        "定位与最小前置概念",
-        "核心机制与官方推荐用法",
-        "本项目实战对照",
-        "项目演进与优化笔记",
-        "补充与问答沉淀",
+        "本课目标与代码范围",
+        "技术选型与为什么",
+        "本阶段实现脉络",
+        "新技术与新代码详解",
+        "本阶段演进与优化笔记",
+        "本课补充与问答沉淀",
     ]:
         assert marker in content, f"Missing marker/section: {marker}"
 
 
-def test_readme_guide_template_has_protection_markers_and_roadmap():
+def test_readme_guide_template_has_protection_markers_curriculum_and_tech_index():
     content = (SKILL_ROOT / "templates/readme-guide.md").read_text(encoding="utf-8")
     for marker in [
         "<!-- USER_SUPPLEMENTS_START -->",
         "<!-- USER_SUPPLEMENTS_END -->",
-        "学习路线图",
+        "课程目录",
+        "技术维度知识索引",
     ]:
         assert marker in content, f"Missing marker/section in readme-guide.md: {marker}"
 
@@ -73,13 +81,20 @@ def test_skill_md_frontmatter_commands_and_links():
     assert skill_md.startswith("---\n")
     assert "name: project-technical-mentor" in skill_md
     assert "description:" in skill_md
-    for cmd in ["init", "update", "add", "supplement"]:
+    for cmd in ["init", "lesson", "next", "add", "supplement"]:
         assert f"`{cmd}`" in skill_md, f"Missing command documentation: {cmd}"
     # Every referenced local path in references/, templates/, scripts/ must exist
     refs = re.findall(r"(?:references|templates|scripts)/[A-Za-z0-9_.-]+", skill_md)
-    assert len(refs) >= 10
+    assert len(refs) >= 11
     for rel in set(refs):
         assert (SKILL_ROOT / rel).is_file(), f"Broken reference in SKILL.md: {rel}"
+
+
+def test_changelog_tracks_v1_and_v2_design_decisions():
+    changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert "[v1.0.0]" in changelog
+    assert "[v2.0.0]" in changelog
+    assert "export_snapshots.py" in changelog
 
 
 def test_root_readme_covers_codex_and_antigravity():
@@ -87,3 +102,4 @@ def test_root_readme_covers_codex_and_antigravity():
     assert "Codex" in readme
     assert "Antigravity" in readme
     assert "skills/project-technical-mentor" in readme
+    assert "lessons/" in readme

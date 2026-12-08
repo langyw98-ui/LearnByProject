@@ -4,7 +4,7 @@
 
 Always align technical explanations and recommended practices to the **actual dependency version** used by the target repository (extracted from `pyproject.toml`, `requirements*.txt`, `package.json`, `docker-compose.yml`, `go.mod`, `Cargo.toml`, etc.):
 
-- Record the exact or minor-pinned version (e.g., Django `5.1.x`, PostgreSQL `16`, React `18.3`) in both the manual frontmatter and `docs/learning/RESOURCES.md`.
+- Record the exact or minor-pinned version (e.g., Django `5.2.x`, PostgreSQL `18`, React `18.3`) in both the lesson prose and `docs/learning/RESOURCES.md`.
 - Do not cite deprecated APIs from older major versions or unreleased APIs from newer versions as if they apply to the project's current version.
 
 ## 2. Documentation Retrieval Priority
@@ -13,7 +13,7 @@ Follow this strict lookup order for every technology before writing or updating 
 
 1. **Context7 MCP First (Preferred)**
    - Resolve the library ID and query documentation pinned to the project's dependency version.
-   - Record the Context7 library ID, matched version, official documentation URL, and verification date in `docs/learning/RESOURCES.md` so future `update` and `supplement` runs reuse the same version baseline.
+   - Record the Context7 library ID, matched version, official documentation URL, and verification date in `docs/learning/RESOURCES.md` so future `lesson`, `add`, and `supplement` runs reuse the same version baseline.
 2. **Official Web Documentation Fallback**
    - If Context7 MCP is not configured, unavailable, or returns no match for the library/version, search for and consult the **official documentation** for that exact major.minor version.
    - Prefer official docs over third-party blogs or Q&A threads; record the official URL and verification date in `docs/learning/RESOURCES.md`.

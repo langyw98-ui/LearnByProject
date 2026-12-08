@@ -1,75 +1,112 @@
-# Manifest Contract & Incremental Update Rules
+# Manifest Contract, Routing Rules & Incremental Evolution
 
 ## 1. Script Interfaces
 
 - **Repository scan (`init` / recovery)**:
   `python3 <skill_dir>/scripts/scan_repo.py <repo_path> [--output-dir docs/learning]`
   Outputs JSON with: `repo_root`, `output_dir`, `git` (`enabled`, `head_commit`, `head_short`, `branch`, `dirty`, `dirty_files`), `manifests`, `languages_by_ext`, `framework_hints`, `file_hashes`.
-- **Incremental diff (`update`)**:
-  `python3 <skill_dir>/scripts/diff_manifest.py <repo_path> --manifest <path/to/.manifest.json>`
-  Outputs JSON with: `status` (`"ok" | "no_changes" | "commit_not_found"`), `mode` (`"git" | "fallback_hash"`), `from_commit`, `to_commit`, `dirty`, `dirty_files`, `commits`, `changed_manifests`, `changed_files_by_tech`, `unmapped_changed_files`, `warning`.
-- **No-Python fallback**: If `python3` is unavailable, inspect manifests directly and run `git status --porcelain`, `git diff --name-only <last_commit>..HEAD`, and `git log --oneline <last_commit>..HEAD` to achieve the equivalent analysis.
+- **Incremental diff (`lesson`)**:
+  `python3 <skill_dir>/scripts/diff_manifest.py <repo_path> --manifest <path/to/.manifest.json> [--to <commit>]`
+  Outputs JSON with: `status` (`"ok" | "no_changes" | "commit_not_found"`), `mode` (`"git" | "fallback_hash"`), `from_commit`, `to_commit`, `dirty`, `dirty_files`, `commits`, `changed_manifests`, `changed_files_by_tech`, `changed_files_by_lesson`, `unmapped_changed_files`, `warning`.
+- **Read-only code snapshot export (`init`, `lesson`, `add`)**:
+  `python3 <skill_dir>/scripts/export_snapshots.py <repo_path> --commit <sha_or_HEAD> --out <lesson_dir>/snapshots --files <file1> <file2> ...`
+  Outputs JSON with: `mode`, `commit`, `short_commit`, `out_dir`, `exported` (`source`, `snapshot`, `lines`), `skipped` (`source`, `reason`).
+- **No-Python fallback**: If `python3` is unavailable, inspect manifests directly and run `git status --porcelain`, `git diff --name-only <last_commit>..<to>`, `git log --oneline <last_commit>..<to>`, and `git show <commit>:<path>`.
 
-## 2. `.manifest.json` Schema v1
+## 2. `.manifest.json` Schema v2 (Lesson-Driven)
 
-Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`). It is the single source of truth for incremental updates and user-supplement protection:
+Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`). It is the single source of truth for lesson progression, cross-lesson deduplication, `add`/`supplement` routing, and user-supplement protection:
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "output_dir": "docs/learning",
   "repo_root": ".",
   "git_enabled": true,
-  "last_commit": "a1b2c3d4e5f6...",
-  "last_synced_at": "2026-12-07T19:40:00+08:00",
-  "learning_order": ["postgresql", "django", "frontend"],
-  "excluded_technologies": ["html-basics"],
+  "last_commit": "42bfaf444a19258341e8148b6052220ada8cd3f6",
+  "last_synced_at": "2026-12-08T12:30:00+08:00",
+  "excluded_technologies": [],
+  "lessons": [
+    {
+      "id": "01-m0-skeleton-and-deployment",
+      "number": 1,
+      "title": "第 1 课：M0 项目骨架与容器化部署",
+      "doc_path": "lessons/01-m0-skeleton-and-deployment/README.md",
+      "snapshot_dir": "lessons/01-m0-skeleton-and-deployment/snapshots",
+      "from_commit": null,
+      "to_commit": "42bfaf444a19258341e8148b6052220ada8cd3f6",
+      "goal": "搭建可容器化部署、可安全备份恢复、带 CI 门禁的 Wagtail 中文医疗网站骨架",
+      "new_technologies": ["postgresql-psycopg", "django", "wagtail"],
+      "covered_topics": [
+        {
+          "id": "django-env-security-validation",
+          "tech": "django",
+          "title": "多环境 Fail-Fast 安全校验与 HTTPS/HSTS 配置",
+          "source_refs": ["config/settings.py"]
+        }
+      ],
+      "source_files": ["config/settings.py", "home/models.py", "Dockerfile", "compose.yaml"],
+      "snapshots": [
+        {
+          "source": "config/settings.py",
+          "snapshot": "lessons/01-m0-skeleton-and-deployment/snapshots/config/settings.py.md"
+        }
+      ],
+      "optimizations": [],
+      "user_supplements": []
+    }
+  ],
   "technologies": {
     "django": {
       "display_name": "Django",
-      "version": "5.1.2",
-      "doc_path": "tech/django.md",
+      "version": "5.2.20",
       "origin": "detected",
+      "introduced_in_lesson": "01-m0-skeleton-and-deployment",
       "covered_topics": [
         {
-          "id": "orm-models-basic",
-          "title": "Model 定义与基础查询",
-          "source_refs": ["apps/blog/models.py", "apps/blog/views.py"],
-          "introduced_commit": "9f8e7d6",
-          "last_updated_commit": "a1b2c3d"
-        }
-      ],
-      "optimizations": [
-        {
-          "id": "opt-n-plus-1",
-          "title": "用 select_related 消除文章列表 N+1 查询",
-          "from_commit": "9f8e7d6",
-          "to_commit": "a1b2c3d",
-          "source_refs": ["apps/blog/views.py"]
-        }
-      ],
-      "user_supplements": [
-        {
-          "id": "qa-select-vs-prefetch",
-          "type": "qa",
-          "title": "select_related 与 prefetch_related 的区别与选型",
-          "added_at": "2026-12-07T20:10:00+08:00"
+          "id": "django-env-security-validation",
+          "title": "多环境 Fail-Fast 安全校验与 HTTPS/HSTS 配置",
+          "lesson_id": "01-m0-skeleton-and-deployment",
+          "source_refs": ["config/settings.py"],
+          "introduced_commit": "42bfaf4",
+          "last_updated_commit": "42bfaf4"
         }
       ]
     }
-  }
+  },
+  "readme_supplements": []
 }
 ```
 
 ### Field Rules
-- **`excluded_technologies`**: Technologies the user crossed out during a checkpoint. Future `update` runs **must respect** this list and never re-propose excluded technologies unless the user explicitly runs `add`.
+- **`excluded_technologies`**: Technologies the user crossed out during a checkpoint. Future `lesson` runs **must respect** this list and never re-propose excluded technologies unless the user explicitly runs `add`.
 - **`origin`**: `"detected"` for auto-discovered technologies; `"user_added"` when added via `add`. If a user adds a previously excluded technology, remove its slug from `excluded_technologies`.
-- **`source_refs`**: Use repo-relative POSIX file paths (or directory prefixes, e.g., `apps/blog/models.py`). `diff_manifest.py` normalizes `#L...` / `:123` suffixes if present, but storing clean paths keeps matching predictable.
-- **`file_hashes` (non-Git only)**: When `git_enabled` is `false`, persist the `file_hashes` object returned by `scan_repo.py` into `.manifest.json` (and set `last_commit: null`).
+- **`source_files` & `source_refs`**: Use repo-relative POSIX paths (e.g., `config/settings.py`). `diff_manifest.py` matches both `technologies[].covered_topics[].source_refs` and `lessons[].source_files`.
+- **`file_hashes` (non-Git only)**: When `git_enabled` is `false`, persist `file_hashes` from `scan_repo.py` into `.manifest.json` and set `last_commit: null`.
+- **Legacy v1 manifest detection**: If an existing `.manifest.json` has `"schema_version": 1` (the old `tech/<slug>.md` layout), inform the user before migrating or generating new lessons, and preserve all existing `USER_SUPPLEMENTS` entries.
 
-## 3. Protected User-Supplement Region
+## 3. Target-Lesson Routing Rules (`add` & `supplement`)
 
-Every tech manual and `README.md` reserves an immutable user-supplement block delimited by exact markers:
+### `supplement` Routing (Priority Order)
+1. **Explicit target**: `--lesson <number_or_id>` (or natural language like "补到第 1 课") → that lesson's `README.md`; `--global` (or "写到总导读") → root `<output_dir>/README.md`.
+2. **Automatic match via `.manifest.json`**:
+   - Match referenced files/topics against `lessons[].source_files` and `lessons[].covered_topics`.
+   - Single lesson matched → write to that lesson's `README.md`.
+   - Cross-lesson / global architecture topic → write to root `<output_dir>/README.md`.
+   - Multiple lessons matched → prefer the lesson whose specific changes match the question; if genuinely ambiguous, ask a brief one-line confirmation.
+3. **Default fallback**: If no clear file/topic anchor exists, write to the **latest lesson** (`lessons[-1]`) and clearly state which lesson was updated.
+
+### `add` Routing (Priority Order)
+1. **Explicit target**: `--lesson <number_or_id>` → supplement that lesson directly and export any new snapshots using **that lesson's `to_commit`**.
+2. **Automatic commit-range matching**:
+   - Check when the target file/dependency was introduced (`git log --diff-filter=A` or commit history) and match against each lesson's `from_commit..to_commit`:
+   - Falls within an existing lesson's commit range → supplement that lesson and export snapshots at **that lesson's `to_commit`** (preserving historical consistency).
+   - Introduced *after* `last_commit` (i.e., in `last_commit..HEAD`) → inform the user this belongs to new commits and recommend running `lesson` to create the next lesson (or confirm appending to the latest lesson).
+   - Large cross-lesson topic → offer the user a choice between adding to a specific lesson or creating a standalone supplementary lesson folder.
+
+## 4. Protected User-Supplement Region
+
+Every lesson `README.md` and root `<output_dir>/README.md` reserves an immutable user-supplement block delimited by exact markers:
 
 ```markdown
 <!-- USER_SUPPLEMENTS_START -->
@@ -77,23 +114,17 @@ Every tech manual and `README.md` reserves an immutable user-supplement block de
 <!-- USER_SUPPLEMENTS_END -->
 ```
 
-- **During `update`**: Strictly preserve everything between `<!-- USER_SUPPLEMENTS_START -->` and `<!-- USER_SUPPLEMENTS_END -->` verbatim. Never overwrite, summarize away, or delete entries in this block.
-- **During `supplement`**: Append the new structured Q&A or knowledge entry inside this block and register it under `technologies.<slug>.user_supplements` (or `readme_supplements` if cross-tech in `README.md`).
-- **During file splitting**: When splitting `tech/<slug>.md` into `tech/<slug>/README.md` + subtopics, copy the entire protected block verbatim into `tech/<slug>/README.md`.
+- **During `lesson` or `add`**: Strictly preserve everything between `<!-- USER_SUPPLEMENTS_START -->` and `<!-- USER_SUPPLEMENTS_END -->` verbatim. Never overwrite, summarize away, or delete entries in this block.
+- **During `supplement`**: Append the new structured Q&A or knowledge entry inside this block and register it under the target lesson's `user_supplements` (or `readme_supplements` for root `README.md`).
 
-## 4. `commit_not_found` Recovery
+## 5. `commit_not_found` Recovery & Non-Git Mode
 
-When `diff_manifest.py` returns `"status": "commit_not_found"` (common after `git rebase`, squash-merge, force-push, or shallow clone):
-
-1. Surface the script's `warning` clearly to the user.
-2. Do **not** silently delete existing docs, `.manifest.json` history, or user supplements.
-3. Offer recovery: re-run `scan_repo.py` at current `HEAD`, compare against existing `technologies` and `covered_topics`, propose a reconciliation update via the standard two-step checkpoint, preserve all `excluded_technologies`, `user_supplements`, and `USER_SUPPLEMENTS_START/END` blocks, and update `last_commit` to current `HEAD`.
-
-## 5. Non-Git `fallback_hash` Mode
-
-When the target project is not a Git repository (`git_enabled: false`, or `.git` was removed):
-
-- `scan_repo.py` computes SHA-256 hashes in `file_hashes`; save them to `.manifest.json`.
-- `diff_manifest.py` runs in `"mode": "fallback_hash"`, compares current hashes against `.manifest.json`'s `file_hashes`, populates `changed_manifests`, `changed_files_by_tech`, and `unmapped_changed_files`, and returns `commits: []`.
-- Skip Commit-level before/after optimization diffs and note `(无 Git Commit 记录)` in docs.
-- After updating docs, re-run `scan_repo.py` (or recompute hashes) to refresh `file_hashes` in `.manifest.json`.
+- **`commit_not_found`** (after `git rebase`, squash-merge, force-push, or shallow clone):
+  1. Surface the script's `warning` clearly to the user.
+  2. Never delete existing lessons, snapshots, `.manifest.json` history, or user supplements.
+  3. Offer recovery: re-run `scan_repo.py` at current `HEAD`, compare against existing `lessons` / `technologies`, propose a reconciliation checkpoint, preserve all protected blocks, and update `last_commit` to `HEAD`.
+- **Non-Git `fallback_hash` mode**:
+  - `scan_repo.py` computes SHA-256 `file_hashes`; save them to `.manifest.json`.
+  - `diff_manifest.py` runs in `"mode": "fallback_hash"`, returns changed files and `commits: []`.
+  - `export_snapshots.py --non-git` extracts snapshots from the working tree with `(无 Git Commit 记录（工作区快照）)`.
+  - Refresh `file_hashes` in `.manifest.json` after generating a lesson.

@@ -1,0 +1,45 @@
+# Changelog — `project-technical-mentor`
+
+本日志记录 `project-technical-mentor` Skill 每个版本的核心设计思路、暴露出的实际问题以及对应的架构演进决策，便于后续回溯与迭代。
+
+---
+
+## [v2.0.0] - 2026-12-08 — 课程驱动重构（Lesson-Driven Architecture）
+
+### 发现的问题（来自真实项目 `ChineseHealthCare` 实战检验）
+1. **缺少「为什么用这项技术（Why）」的解释**：v1 的单项技术手册模板只要求用 2~3 句话说明「在本项目中的角色」，生成结果偏重“它是什么、在干什么”，缺少面向初学者的选型动机（解决什么痛点、为什么不用其他方案、不用它会遇到什么问题）。
+2. **按技术横切导致文档零散、缺乏项目整体视角**：同一工程目标（如 M0 阶段搭建可部署、可备份的 Wagtail 骨架）和同一个源码文件（如 `0002_seed_home.py`、`compose.yaml`）被切碎分散在 6 个独立 `tech/*.md` 文件中，读起来像零散的参考卡片，而不是一门“为了完成阶段目标 → 选型 → 协同落地”的实战课程。
+3. **代码随提交演进后容易看串**：只引用 `path/to/file#L12-L45 (commit sha)` 时，当后续提交扩写或重构该文件，初学者打开当前工作区文件看到的是完全不同的代码，而手动敲 `git show` 对照的门槛过高。
+
+### 核心设计思路与变更
+1. **文档组织模式升级（方案 A：课程为主 + 轻量技术索引）**
+   - 取消平行的 `tech/<slug>.md` 分册维护，避免两套文档重复与内容漂移。
+   - 改为 `lessons/<NN-stage-slug>/` 独立课程文件夹，每次调用围绕一个提交阶段生成一课；同时在根 `README.md` 提供「课程目录（按项目阶段）」与「技术维度知识索引（按技术栈跳转）」双重视角。
+2. **强化「Why 优先」与「项目整合视角」**
+   - 新增 `templates/lesson-guide.md` 替代 `templates/tech-manual.md`，强制每课按「本课目标与代码范围 → 技术选型与为什么（Why） → 本阶段实现脉络（跨技术串联） → 新技术与新代码详解（三层来源隔离） → 演进优化笔记 → 问答沉淀」组织。
+   - 强化跨课去重：前序课程已讲过的技术基础不在新课重复科普，仅一句话回顾并链接前课，新课只聚焦新目标、新技术/新特性与新代码。
+3. **每课自带只读 `.md` 源码快照（`scripts/export_snapshots.py`）**
+   - 每课在 `lessons/<NN-stage-slug>/snapshots/<rel_path>.md` 保存本课核心源码在对应 commit 时的完整只读快照。
+   - 使用 Python 脚本通过 `git show <commit>:<path>` 自动提取，避免大模型手抄出错与 token 浪费。
+   - 采用 `.md` 代码块封装（而非直接保留 `.py`/`.ts` 原后缀），既保留语法高亮和点击跳转，又**彻底避免目标仓库的 `pytest`、`ruff`、`mypy`、`eslint`、`tsc` 等工具误扫历史快照**。
+4. **命令语义升级与课程自动定位规则**
+   - 命令由 `init` / `update` / `add` / `supplement` 演进为更贴合课程语义的 `init`（生成第 1 课）/ `lesson`（别名 `next`，默认基于 `last_commit..HEAD` 生成下一课，可选 `--to <commit>`）/ `add` / `supplement`。
+   - 升级 `.manifest.json` 至 **Schema v2**（新增 `lessons[]` 记录课次、commit 区间、核心源码、快照列表与课内沉淀；保留 `technologies` 支持跨课去重与索引）。
+   - `diff_manifest.py` 新增 `--to <commit>` 支持及 `changed_files_by_lesson` 归类，兼容 Schema v1/v2。
+   - 为 `add` 与 `supplement` 建立「显式 `--lesson` 指定 → `.manifest.json` 文件/commit 区间自动匹配 → 歧义确认 / 最新课兜底」三层定位规则；`add` 补录旧课时使用该课 `to_commit` 提取快照以保证时间线自洽。
+
+### 保留的核心不变量
+- `HEAD`-Only Dirty Worktree Gate（绝不把未提交代码写入教学文档或快照）。
+- 官方文档版本对齐（Context7 优先 + 官方 Web 降级 + `【未通过官方文档核验】` 显式标注）与三层来源严格隔离。
+- `<!-- USER_SUPPLEMENTS_START --> ... <!-- USER_SUPPLEMENTS_END -->` 受保护区零破坏。
+- 反注水原则（不写未用特性，不生成练习题/进度表/独立可运行示例工程）。
+
+---
+
+## [v1.0.0] - 2026-12-07 — 初始版本（Tech-Manual Architecture）
+
+### 设计目标与思路
+- 建立以真实多语言项目源码和 Git Commit 为入口的通用教学文档 Skill，兼容 Codex 与 Antigravity (agy)。
+- 采用「全局导读 `README.md` + 官方版本索引 `RESOURCES.md` + 单项技术精简手册 `tech/<slug>.md`」混合结构，按前置依赖规划学习路线图。
+- 构建零第三方强依赖的确定性脚本底座：`scripts/scan_repo.py`（多语言依赖与框架扫描 + Git 状态检测）与 `scripts/diff_manifest.py`（Commit 区间增量差异与非 Git 哈希降级）。
+- 确立四条核心工作流（`init` / `update` / `add` / `supplement`）、两步确认 Checkpoint、三层来源隔离、Commit 实质性优化判定门槛与 `USER_SUPPLEMENTS` 受保护区机制。

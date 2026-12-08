@@ -216,7 +216,7 @@ def test_diff_git_directory_prefix_matching_and_multiple_commits(tmp_path: Path)
 
 def test_diff_fallback_hash_handles_no_changes_and_deletions(tmp_path: Path):
     f1 = tmp_path / "views.py"
-    f1.write_text("v1\n")
+    f1.write_bytes(b"v1\n")
     h1 = hashlib.sha256(b"v1\n").hexdigest()
     (tmp_path / "docs/learning").mkdir(parents=True)
     (tmp_path / "docs/learning/index.md").write_text("# Docs\n")
@@ -255,4 +255,58 @@ def test_diff_fallback_hash_handles_no_changes_and_deletions(tmp_path: Path):
     assert data2["status"] == "ok"
     assert data2["changed_files_by_tech"]["django"]["files"] == ["views.py"]
     assert data2["changed_files_by_tech"]["django"]["affected_topics"] == ["views"]
+
+
+def test_diff_supports_to_commit_and_schema_v2_lessons(tmp_path: Path):
+    _init_git_repo(tmp_path)
+    (tmp_path / "home").mkdir()
+    (tmp_path / "home/models.py").write_text("class HomePage: pass\n")
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-m", "m0: scaffold")
+    c1 = _git(tmp_path, "rev-parse", "HEAD")
+
+    (tmp_path / "home/models.py").write_text("class HomePage:\n    intro = ''\n")
+    (tmp_path / "home/views.py").write_text("def index(): pass\n")
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-m", "m1: add intro and views")
+    c2 = _git(tmp_path, "rev-parse", "HEAD")
+
+    (tmp_path / "home/extra.py").write_text("x = 1\n")
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-m", "m2: add extra")
+
+    manifest = tmp_path / "docs/learning/.manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({
+        "schema_version": 2,
+        "git_enabled": True,
+        "last_commit": c1,
+        "lessons": [
+            {
+                "id": "01-m0-scaffold",
+                "number": 1,
+                "title": "第 1 课：M0 骨架",
+                "from_commit": None,
+                "to_commit": c1,
+                "source_files": ["home/models.py"],
+            }
+        ],
+        "technologies": {},
+    }))
+
+    proc = subprocess.run(
+        [sys.executable, str(SCRIPT), str(tmp_path), "--manifest", str(manifest), "--to", c2],
+        check=True, capture_output=True, text=True
+    )
+    data = json.loads(proc.stdout)
+
+    assert data["status"] == "ok"
+    assert data["from_commit"] == c1
+    assert data["to_commit"] == c2
+    assert len(data["commits"]) == 1
+    assert data["commits"][0]["subject"] == "m1: add intro and views"
+    assert data["changed_files_by_lesson"]["01-m0-scaffold"]["files"] == ["home/models.py"]
+    assert data["unmapped_changed_files"] == ["home/views.py"]
+    assert "home/extra.py" not in data["unmapped_changed_files"]
+
 

@@ -216,7 +216,12 @@ def _classify_changed_files(
     manifest: dict[str, Any],
     output_dir: str,
     manifest_rel: str | None,
-) -> tuple[list[str], dict[str, dict[str, list[str]]], list[str]]:
+) -> tuple[
+    list[str],
+    dict[str, dict[str, list[str]]],
+    dict[str, dict[str, Any]],
+    list[str],
+]:
     relevant_files = sorted(
         {
             _normalize_posix(f)
@@ -230,6 +235,7 @@ def _classify_changed_files(
     manifest_file_set = set(changed_manifests)
 
     changed_files_by_tech: dict[str, dict[str, list[str]]] = {}
+    changed_files_by_lesson: dict[str, dict[str, Any]] = {}
     mapped_files: set[str] = set()
 
     technologies = manifest.get("technologies")
@@ -277,16 +283,53 @@ def _classify_changed_files(
                     "affected_topics": affected_topics,
                 }
 
+    lessons = manifest.get("lessons")
+    if isinstance(lessons, list):
+        for lesson in lessons:
+            if not isinstance(lesson, dict):
+                continue
+            lesson_id = lesson.get("id")
+            if not isinstance(lesson_id, str) or not lesson_id:
+                continue
+            lesson_refs: list[str] = []
+            source_files = lesson.get("source_files")
+            if isinstance(source_files, list):
+                lesson_refs.extend(r for r in source_files if isinstance(r, str))
+            lesson_topics = lesson.get("covered_topics")
+            if isinstance(lesson_topics, list):
+                for topic in lesson_topics:
+                    if isinstance(topic, dict) and isinstance(topic.get("source_refs"), list):
+                        lesson_refs.extend(
+                            r for r in topic["source_refs"] if isinstance(r, str)
+                        )
+            matched: set[str] = set()
+            for rel_file in relevant_files:
+                if any(_matches_source_ref(rel_file, ref) for ref in lesson_refs):
+                    matched.add(rel_file)
+                    mapped_files.add(rel_file)
+            if matched:
+                changed_files_by_lesson[lesson_id] = {
+                    "title": lesson.get("title", lesson_id),
+                    "files": sorted(matched),
+                }
+
     unmapped_changed_files = [
         f
         for f in relevant_files
         if f not in mapped_files and f not in manifest_file_set
     ]
 
-    return changed_manifests, changed_files_by_tech, unmapped_changed_files
+    return (
+        changed_manifests,
+        changed_files_by_tech,
+        changed_files_by_lesson,
+        unmapped_changed_files,
+    )
 
 
-def diff_manifest(repo_path: Path, manifest_path: Path) -> dict[str, Any]:
+def diff_manifest(
+    repo_path: Path, manifest_path: Path, to_commit: str = "HEAD"
+) -> dict[str, Any]:
     """Compute incremental changes between a repository and `.manifest.json`."""
     root = Path(repo_path).resolve()
     manifest_abs = Path(manifest_path).resolve()
@@ -307,14 +350,32 @@ def diff_manifest(repo_path: Path, manifest_path: Path) -> dict[str, Any]:
     repo_is_git = _is_git_repo(root)
 
     if manifest_git_enabled and repo_is_git:
-        head_proc = _run_git(root, "rev-parse", "HEAD")
-        head_commit = (
-            head_proc.stdout.strip()
-            if head_proc is not None and head_proc.returncode == 0
+        target_proc = _run_git(root, "rev-parse", f"{to_commit}^{{commit}}")
+        target_commit = (
+            target_proc.stdout.strip()
+            if target_proc is not None and target_proc.returncode == 0
             else None
         )
         dirty_files = _get_dirty_files(root)
         last_commit = manifest.get("last_commit")
+
+        if target_commit is None:
+            return {
+                "status": "commit_not_found",
+                "mode": "git",
+                "from_commit": last_commit,
+                "to_commit": to_commit,
+                "dirty": bool(dirty_files),
+                "dirty_files": dirty_files,
+                "commits": [],
+                "changed_manifests": [],
+                "changed_files_by_tech": {},
+                "changed_files_by_lesson": {},
+                "unmapped_changed_files": [],
+                "warning": (
+                    f"Target commit '{to_commit}' was not found in git history."
+                ),
+            }
 
         commit_exists = False
         if isinstance(last_commit, str) and last_commit.strip():
@@ -326,12 +387,13 @@ def diff_manifest(repo_path: Path, manifest_path: Path) -> dict[str, Any]:
                 "status": "commit_not_found",
                 "mode": "git",
                 "from_commit": last_commit,
-                "to_commit": head_commit,
+                "to_commit": target_commit,
                 "dirty": bool(dirty_files),
                 "dirty_files": dirty_files,
                 "commits": [],
                 "changed_manifests": [],
                 "changed_files_by_tech": {},
+                "changed_files_by_lesson": {},
                 "unmapped_changed_files": [],
                 "warning": (
                     f"Recorded last_commit '{last_commit}' was not found in git history "
@@ -340,23 +402,24 @@ def diff_manifest(repo_path: Path, manifest_path: Path) -> dict[str, Any]:
                 ),
             }
 
-        diff_proc = _run_git(root, "diff", "--name-only", f"{last_commit}..HEAD")
+        diff_proc = _run_git(root, "diff", "--name-only", f"{last_commit}..{target_commit}")
         raw_changed_files = (
             [line.strip().strip('"') for line in diff_proc.stdout.splitlines() if line.strip()]
             if diff_proc is not None and diff_proc.returncode == 0
             else []
         )
-        commits = _get_commits(root, last_commit, "HEAD")
+        commits = _get_commits(root, last_commit, target_commit)
 
         (
             changed_manifests,
             changed_files_by_tech,
+            changed_files_by_lesson,
             unmapped_changed_files,
         ) = _classify_changed_files(raw_changed_files, manifest, output_dir, manifest_rel)
 
         status = (
             "no_changes"
-            if last_commit == head_commit and not raw_changed_files
+            if last_commit == target_commit and not raw_changed_files
             else ("no_changes" if not raw_changed_files and not commits else "ok")
         )
 
@@ -364,12 +427,13 @@ def diff_manifest(repo_path: Path, manifest_path: Path) -> dict[str, Any]:
             "status": status,
             "mode": "git",
             "from_commit": last_commit,
-            "to_commit": head_commit,
+            "to_commit": target_commit,
             "dirty": bool(dirty_files),
             "dirty_files": dirty_files,
             "commits": commits,
             "changed_manifests": changed_manifests,
             "changed_files_by_tech": changed_files_by_tech,
+            "changed_files_by_lesson": changed_files_by_lesson,
             "unmapped_changed_files": unmapped_changed_files,
             "warning": None,
         }
@@ -401,6 +465,7 @@ def diff_manifest(repo_path: Path, manifest_path: Path) -> dict[str, Any]:
     (
         changed_manifests,
         changed_files_by_tech,
+        changed_files_by_lesson,
         unmapped_changed_files,
     ) = _classify_changed_files(raw_changed_files, manifest, output_dir, manifest_rel)
 
@@ -416,6 +481,7 @@ def diff_manifest(repo_path: Path, manifest_path: Path) -> dict[str, Any]:
         "commits": [],
         "changed_manifests": changed_manifests,
         "changed_files_by_tech": changed_files_by_tech,
+        "changed_files_by_lesson": changed_files_by_lesson,
         "unmapped_changed_files": unmapped_changed_files,
         "warning": warning,
     }
@@ -431,6 +497,12 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         required=True,
         help="Path to the .manifest.json file",
+    )
+    parser.add_argument(
+        "--to",
+        dest="to_commit",
+        default="HEAD",
+        help="Target Git commit SHA/ref to diff up to (default: HEAD)",
     )
     args = parser.parse_args(argv)
 
@@ -448,7 +520,7 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    result = diff_manifest(args.repo_path, args.manifest)
+    result = diff_manifest(args.repo_path, args.manifest, to_commit=args.to_commit)
     print(json.dumps(result, indent=2))
     return 0
 

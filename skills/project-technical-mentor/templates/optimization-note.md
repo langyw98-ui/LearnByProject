@@ -1,7 +1,7 @@
 ### <优化主题>
 
 - **优化主题**：`<一句话概括本次实质性优化的技术主题>`
-- **变更 Commit**：`` `<from_short_sha>` -> `<to_short_sha>` ``（涉及源码：`` `path/to/file#L12-L45` (commit `<to_short_sha>`) ``）
+- **变更 Commit**：`` `<from_short_sha>` -> `<to_short_sha>` ``（快照：[`<path/to/file>`](./snapshots/<path/to/file>.md)｜原路径：`` `path/to/file#L12-L45` (commit `<to_short_sha>`) ``）
 - **原实现与问题**：
   - **【本项目实际写法（优化前）】**：简述原有写法及核心问题（如性能瓶颈、N+1 查询、耦合过重、安全隐患或违背官方惯用法）。
 - **优化后实现**：
