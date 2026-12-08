@@ -7,7 +7,8 @@
 ## 核心特性
 
 - **项目目标驱动 + 选型原因（Why）优先**：每课围绕一个项目提交阶段展开，先讲清「本阶段要达成什么目标」「为什么选用这些技术/特性、解决什么痛点」，再跨技术串联整体实现脉络，最后深入新代码细节。
-- **一课一文件夹 + 只读源码快照**：每课独立存放在 `lessons/NN-<slug>/`，自带通过 `git show` 自动导出的 `.md` 封装源码快照（`snapshots/`），彻底避免随着项目演进看串代码，同时对目标仓库的 `pytest`/`ruff`/`eslint` 等工具零侵入。
+- **本地 Markdown 自足 + 快照就地讲解**：一课的 README 依次讲目标、必需概念、端到端链路、关键取舍和快照阅读顺序；快照在关键代码围栏外解释其作用与参数。官方链接用于核验与延伸阅读，不作为理解本课的前提。
+- **一课一文件夹 + 只读源码快照**：每课独立存放在 `lessons/NN-<slug>/`，自带通过 `git show` 自动导出的 `.md` 封装源码快照（`snapshots/`）。讲解后用 `export_snapshots.py --verify` 比对全部代码围栏与目标 commit；再次导出不会覆盖已有讲解。
 - **增量演进 + 跨课去重**：默认按 `last_commit..HEAD`（可选 `--to <commit>`）生成下一课，通过 `.manifest.json` 追踪已讲技术与知识点，前课已讲基础不重复科普，只聚焦新技术、新特性与新代码。
 - **官方文档版本对齐 + 三层来源隔离**：严格区分【官方文档/推荐】、【本项目实际写法】与【AI 分析/建议】，优先通过 Context7 MCP 核验，不可用时自动降级并显式标注。
 - **双重视角查阅 + 用户沉淀保护**：`README.md` 同时提供「课程目录（按阶段）」与「技术维度知识索引（按技术栈跳转）」；所有课程与总导读均保留 `<!-- USER_SUPPLEMENTS_START --> ... <!-- USER_SUPPLEMENTS_END -->` 受保护区。
@@ -24,7 +25,7 @@ docs/learning/
 └── lessons/
     ├── 01-m0-skeleton-and-deployment/
     │   ├── README.md                          # 第 1 课教学正文
-    │   └── snapshots/                         # 第 1 课核心源码在对应 commit 时的只读 .md 快照
+    │   └── snapshots/                         # 第 1 课核心源码及围栏外的就地讲解
     │       ├── config/settings.py.md
     │       ├── home/models.py.md
     │       └── compose.yaml.md
@@ -76,6 +77,7 @@ cp -r skills/project-technical-mentor <target-repo>/.agents/skills/project-techn
 ### 3. 可选依赖与 Context7 MCP 配置
 
 - **Python 辅助脚本**：`scripts/scan_repo.py`、`scripts/diff_manifest.py` 与 `scripts/export_snapshots.py` 默认使用 Python 3.11+ 标准库即可运行；若需更准确解析 `docker-compose.yml`，可通过 `uv run --with pyyaml` 或 `pip install pyyaml` 启用 PyYAML。若环境无 `python3`，Skill 会自动降级为 Agent 直接检查清单与执行 `git` 命令。
+- **快照校验**：先按目标 commit 导出原文件，再在代码围栏外补讲解；使用相同的 `--commit`、`--out`、`--files` 参数加 `--verify` 校验。原文件没有末尾换行或不是 UTF-8 时，脚本会明确跳过并报告原因。
 - **Context7 MCP（可选但推荐）**：在 Codex 或 Antigravity 中配置 Context7 MCP 后，Skill 会自动优先通过 Context7 检索与项目依赖版本对齐的官方文档，并在 `docs/learning/RESOURCES.md` 中记录版本号与文档 ID；未配置时自动降级为查阅官方 Web 文档或显式标注 `【未通过官方文档核验】`。
 
 ## 四条核心命令用法示例

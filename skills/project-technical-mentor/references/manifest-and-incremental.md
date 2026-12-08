@@ -11,6 +11,7 @@
 - **Read-only code snapshot export (`init`, `lesson`, `add`)**:
   `python3 <skill_dir>/scripts/export_snapshots.py <repo_path> --commit <sha_or_HEAD> --out <lesson_dir>/snapshots --files <file1> <file2> ...`
   Outputs JSON with: `mode`, `commit`, `short_commit`, `out_dir`, `exported` (`source`, `snapshot`, `lines`), `skipped` (`source`, `reason`).
+  After adding Markdown explanations outside source fences, repeat the command with `--verify`: it reads existing snapshots and compares the ordered concatenation of all code fences with the target commit. An existing matching snapshot is retained without rewriting its explanations; a mismatch or missing snapshot fails. Files without a terminal newline or valid UTF-8 are listed in `skipped` because a standard fenced block cannot preserve their exact bytes; verification exits nonzero when any file is skipped.
 - **No-Python fallback**: If `python3` is unavailable, inspect manifests directly and run `git status --porcelain`, `git diff --name-only <last_commit>..<to>`, `git log --oneline <last_commit>..<to>`, and `git show <commit>:<path>`.
 
 ## 2. `.manifest.json` Schema v2 (Lesson-Driven)

@@ -18,6 +18,13 @@ Every lesson must read like a cohesive engineering class rather than a disconnec
 3. **Integrate across files and technologies**: In「本阶段实现脉络（项目整合视角）」, walk through the stage end-to-end (e.g., data/request flow or build/deploy chain) so the learner sees how multiple files and technologies cooperate, instead of splitting one task (such as a migration or container setup) across isolated tech files.
 4. **Drill into new code with 3-layer separation**: Present official idioms, the project's actual implementation (linking to the lesson's read-only snapshots), and AI engineering commentary clearly separated.
 
+## 2.1 本地阅读自足
+
+- README 依次回答目标与边界、读代码所需的最少概念、端到端链路、关键设计取舍、各快照的阅读顺序。读者只打开本课 Markdown 也应能说出主要文件的职责及其协作方式；官方链接保留作依据和进阶阅读。
+- 讲解本课引用的关键写法时，按“输入或前提 → 代码做什么 → 参数为何这样设置 → 对后续链路的影响”组织。包括项目实际使用的环境变量转换、安全设置、依赖同步、容器健康依赖与卷、服务启动、迁移、CI 或备份命令等；按真实源码选择，不机械列全。
+- 明确区分源码事实、官方机制、教学分析。参数选择的作者动机若没有提交记录或文档支持，就标为教学推断或待核实；不要把推测写成作者意图。已知但未完成的验证或部署不能写成既成事实。
+- 快照只解释教学主线上的关键代码，不逐行注释普通语法。README 提供全局路线，快照在阅读代码的位置回答具体问题，避免读者往返寻找解释。
+
 ## 3. Cross-Lesson Deduplication & Project-Scoped Trimming
 
 - **Only document what the project actually uses in this stage**, plus the **minimal prerequisite concepts** strictly necessary to understand those usages.

@@ -146,12 +146,43 @@ def _render_snapshot_markdown(
     )
 
 
+def _extract_snapshot_source(markdown: str) -> str:
+    """Concatenate every fenced source block, preserving original line endings."""
+    result: list[str] = []
+    fence: str | None = None
+    for line in markdown.splitlines(keepends=True):
+        marker = line.rstrip("\r\n")
+        if fence is None:
+            opening = re.fullmatch(r"(`{3,})[A-Za-z0-9_-]*", marker)
+            if opening:
+                fence = opening.group(1)
+        elif marker == fence:
+            fence = None
+        else:
+            result.append(line)
+    if fence is not None:
+        raise ValueError("Unclosed source fence")
+    if not result:
+        raise ValueError("No source fences found")
+    return "".join(result)
+
+
+def _snapshot_matches(snapshot_file: Path, source: bytes) -> bool:
+    try:
+        markdown = snapshot_file.read_bytes().decode("utf-8")
+        extracted = _extract_snapshot_source(markdown)
+    except (UnicodeError, ValueError):
+        return False
+    return extracted.encode("utf-8") == source
+
+
 def export_snapshots(
     repo_path: Path,
     out_dir: Path,
     files: list[str],
     commit_ref: str = "HEAD",
     non_git: bool = False,
+    verify: bool = False,
 ) -> dict[str, Any]:
     """Export Markdown code snapshots for `files` into `out_dir`."""
     root = Path(repo_path).resolve()
@@ -212,12 +243,25 @@ def export_snapshots(
             skipped.append({"source": rel_posix, "reason": "Binary file skipped"})
             continue
 
-        content = raw_bytes.decode("utf-8", errors="replace")
+        if not raw_bytes.endswith(b"\n"):
+            skipped.append({"source": rel_posix, "reason": "Source has no terminal newline; exact fenced export unsupported"})
+            continue
+        try:
+            content = raw_bytes.decode("utf-8")
+        except UnicodeError:
+            skipped.append({"source": rel_posix, "reason": "Source is not UTF-8"})
+            continue
         md_text = _render_snapshot_markdown(rel_posix, content, commit_label)
 
         snapshot_file = dest_root / f"{rel_posix}.md"
-        snapshot_file.parent.mkdir(parents=True, exist_ok=True)
-        snapshot_file.write_text(md_text, encoding="utf-8")
+        if snapshot_file.exists():
+            if not _snapshot_matches(snapshot_file, raw_bytes):
+                raise ValueError(f"Snapshot source mismatch: {snapshot_file}")
+        elif verify:
+            raise ValueError(f"Snapshot missing: {snapshot_file}")
+        else:
+            snapshot_file.parent.mkdir(parents=True, exist_ok=True)
+            snapshot_file.write_bytes(md_text.encode("utf-8"))
 
         try:
             snap_rel = snapshot_file.relative_to(root).as_posix()
@@ -263,6 +307,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Force reading from working tree instead of git show",
     )
+    parser.add_argument("--verify", action="store_true", help="Compare existing snapshot source fences with source; never write")
     parser.add_argument(
         "--files",
         nargs="+",
@@ -285,12 +330,16 @@ def main(argv: list[str] | None = None) -> int:
             files=args.files,
             commit_ref=args.commit,
             non_git=args.non_git,
+            verify=args.verify,
         )
     except ValueError as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return 1
 
     print(json.dumps(result, indent=2, ensure_ascii=False))
+    if args.verify and result["skipped"]:
+        print("Error: verification incomplete; one or more source files were skipped", file=sys.stderr)
+        return 1
     return 0
 
 

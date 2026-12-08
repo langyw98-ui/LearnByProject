@@ -34,9 +34,10 @@ def test_lesson_guide_template_has_protection_markers_and_required_sections():
         "<!-- USER_SUPPLEMENTS_START -->",
         "<!-- USER_SUPPLEMENTS_END -->",
         "本课目标与代码范围",
-        "技术选型与为什么",
-        "本阶段实现脉络",
-        "新技术与新代码详解",
+        "必需概念",
+        "端到端链路",
+        "关键设计取舍",
+        "快照阅读顺序",
         "本阶段演进与优化笔记",
         "本课补充与问答沉淀",
     ]:
@@ -103,3 +104,42 @@ def test_root_readme_covers_codex_and_antigravity():
     assert "Antigravity" in readme
     assert "skills/project-technical-mentor" in readme
     assert "lessons/" in readme
+
+
+def test_skill_requires_self_contained_lessons_and_annotated_fidelity():
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    style = (SKILL_ROOT / "references/teaching-style.md").read_text(encoding="utf-8")
+    grounding = (SKILL_ROOT / "references/source-grounding-and-commits.md").read_text(encoding="utf-8")
+    guide = (SKILL_ROOT / "templates/lesson-guide.md").read_text(encoding="utf-8")
+    assert "本地 Markdown 自足" in skill
+    assert "快照就地讲解" in skill
+    assert "输入或前提" in style
+    assert "作用、关键写法、为何这样用、关联文件" in grounding
+    assert "--verify" in grounding
+    assert "阅读顺序" in guide
+    assert "端到端链路" in guide
+
+
+def test_self_contained_lesson_docs_keep_the_reading_order_and_script_contract():
+    guide = (SKILL_ROOT / "templates/lesson-guide.md").read_text(encoding="utf-8")
+    headings = ["本课目标与代码范围", "必需概念", "端到端链路", "关键设计取舍", "快照阅读顺序"]
+    positions = [guide.index("## " + str(i + 1) + ". " + title) for i, title in enumerate(headings)]
+    assert positions == sorted(positions)
+
+    manifest = (SKILL_ROOT / "references/manifest-and-incremental.md").read_text(encoding="utf-8")
+    official = (SKILL_ROOT / "references/official-docs-policy.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    readme_guide = (SKILL_ROOT / "templates/readme-guide.md").read_text(encoding="utf-8")
+    resources_guide = (SKILL_ROOT / "templates/resources-index.md").read_text(encoding="utf-8")
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    for text in (manifest, readme, skill):
+        assert "--verify" in text
+    assert "延伸阅读" in official
+    assert "本地 Markdown 自足" in readme
+    assert "快照就地讲解" in changelog
+    assert "必需概念" in readme_guide
+    assert "延伸阅读" in resources_guide
+    for workflow in ("Workflow 1", "Workflow 2", "Workflow 3"):
+        section = skill.split("## " + workflow, 1)[1].split("## Workflow", 1)[0]
+        assert "讲解" in section and "--verify" in section

@@ -15,9 +15,11 @@ Every reference to the target repository's code must be grounded in actual files
 Because source files evolve across milestones, citing only live workspace paths causes beginners to get lost when later commits rewrite or expand those files. Each lesson therefore keeps an independent, read-only copy of its core source files:
 
 - **How to export**: Always use `scripts/export_snapshots.py` (which uses `git show <commit>:<path>`) rather than hand-copying code into Markdown. This guarantees exact fidelity and avoids transcription errors.
+- **讲解层**：导出后可在相关代码段之前或之后写 `### 讲解 1｜<主题>`，按“作用、关键写法、为何这样用、关联文件”说明。讲解必须位于围栏之外，不伪装成原源码注释；较长文件可分段代码，较短文件可用单段代码。生成器只负责抽取源码，不凭源码自动臆造解释。
+- **保真检查**：抽取快照中全部代码围栏的内容，按顺序拼接后必须与目标 commit 文件内容一致；Markdown 标题、导航和讲解不参与比对。完成讲解后用原导出参数加 `--verify` 检查。已存在且源码一致的快照保留讲解；源码不一致时导出器报错，不自动覆盖。没有末尾换行的文本文件不能无损放入标准 Markdown 围栏，导出器会明确跳过，需另行处理并标注限制。
 - **What to include**: Only the core source, config, migration, and deployment files actually explained in this lesson. Exclude lockfiles (`uv.lock`, `package-lock.json`), binary assets, generated build artifacts, and unrelated files.
 - **Why `.md` wrappers (`snapshots/<rel_path>.md`)**:
-  - Wrapping each snapshot in a fenced Markdown code block preserves syntax highlighting and clickable links in editors and GitHub.
+  - Wrapping each snapshot in one or more fenced Markdown code blocks preserves syntax highlighting and clickable links in editors and GitHub.
   - Non-code `.md` extensions prevent the target repository's linters, typecheckers, and test runners (`ruff`, `pytest`, `mypy`, `eslint`, `tsc`) from accidentally scanning historical lesson snapshots.
 - **Immutability**: Once Lesson N is generated, never overwrite Lesson N's snapshots when generating Lesson N+1. If `add` supplements Lesson N later, extract the added snapshot from **Lesson N's `to_commit`** so the lesson remains historically consistent.
 

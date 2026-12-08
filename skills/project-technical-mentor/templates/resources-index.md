@@ -1,6 +1,6 @@
 # 官方参考资料与版本基准（RESOURCES）
 
-> 本文件记录各技术栈已核验的**项目依赖版本**、**Context7 Library ID** 与**官方文档链接**，用于保证后续 `lesson`、`add` 与 `supplement` 保持版本一致，防止跨版本混用。
+> 本文件记录各技术栈已核验的**项目依赖版本**、**Context7 Library ID** 与**官方文档链接**，用于保证后续 `lesson`、`add` 与 `supplement` 保持版本一致，防止跨版本混用。链接是事实依据与延伸阅读；理解本课所需的机制和项目写法应在本课 README 与快照中讲清。
 
 - **最近核验同步 Commit**：`` `<short-sha-or-none>` ``
 - **最近更新日期**：`<YYYY-MM-DD>`

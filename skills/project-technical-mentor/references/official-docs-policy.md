@@ -9,7 +9,7 @@ Always align technical explanations and recommended practices to the **actual de
 
 ## 2. Documentation Retrieval Priority
 
-Follow this strict lookup order for every technology before writing or updating its manual:
+Follow this strict lookup order for every technology before writing or updating its lesson:
 
 1. **Context7 MCP First (Preferred)**
    - Resolve the library ID and query documentation pinned to the project's dependency version.
@@ -30,3 +30,5 @@ Never blend official guidance, project implementation, and AI commentary into on
 - **【AI 分析/建议】**: Engineering trade-offs, comparison between the project's implementation and official idioms, or actionable improvement suggestions.
 
 **Hard Red Line**: Never present a project's non-standard workaround, shortcut, or anti-pattern as an official best practice.
+
+Official links and `RESOURCES.md` are evidence and 延伸阅读. Explain the version-relevant mechanism needed to understand this lesson inside its local README or snapshot. If the repository does not establish why a particular parameter was chosen, label the explanation as teaching inference or pending verification rather than attributing intent to the author.
