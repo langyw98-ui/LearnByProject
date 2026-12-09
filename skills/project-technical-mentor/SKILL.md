@@ -45,7 +45,7 @@ description: >
 3. **Why 优先与项目整合视角**：每项新引入的技术或特性必须讲清「为了完成本阶段什么目标、解决了什么痛点、为什么选它」；必须以项目主线把本课多文件/多技术串联讲解，避免把同一工程任务切碎。
    - **本地 Markdown 自足**：以第一次接触技术栈的读者为准，单靠本课 README 与快照即可读懂目标、必要概念、端到端链路、文件职责和关键参数。官方链接用于事实追溯与延伸阅读，不能代替本课解释；不把安装、复现、部署或考试任务混入以“读懂”为目标的课程。
 4. **独立课程文件夹 + 只读 `.md` 快照**：每课独立位于 `lessons/NN-<slug>/`，包含 `README.md` 与 `snapshots/`；快照用 `scripts/export_snapshots.py` 按目标 commit 提取为 `.md` 代码块封装，防止随项目演进看串，且避免被目标仓库的 `pytest`/`ruff`/`eslint`/`tsc` 等工具误扫。
-   - **快照就地讲解**：先导出保真的源码，再在相关代码围栏外加入 Markdown 讲解块；较长文件可拆成多段代码围栏，但按顺序拼接所有围栏内容必须与目标 commit 的原文件完全一致。讲解不能伪装为原代码注释。完成后运行导出脚本的 `--verify` 模式核验。
+   - **快照就地讲解（代码精读层）**：先导出保真的源码，再在代码围栏外按 `references/source-grounding-and-commits.md` 编写 `### 讲解 N｜<主题>`。**超过 25 行或含 2 个以上独立职责块的文件必须按逻辑块拆成多段代码围栏逐段精读**，禁止顶部只写 3 行概述后倾倒整份未分段代码；每段须讲清出现的四类必讲点（核心语法/机制、关键参数、跨文件契约、边界与易错点），且不伪装为原代码注释。按顺序拼接所有围栏内容必须与目标 commit 原文件完全一致，完成后运行 `--verify` 并执行快照讲解深度自检。
 5. **受保护区零破坏**：所有课程 `README.md` 与根 `README.md` 中 `<!-- USER_SUPPLEMENTS_START -->` 与 `<!-- USER_SUPPLEMENTS_END -->` 之间的内容在任何自动更新中必须原样保留。
 6. **反注水与跨课去重**：前序课程已讲过的技术基础不在新课重复科普（仅一句话回顾并链接前课）；不写项目未用到的特性，不生成练习题/测验/独立可运行示例工程/进度追踪表，不把普通业务增删或文案修改强行写成优化演进笔记。
 
@@ -86,7 +86,7 @@ description: >
    - 运行 `scripts/export_snapshots.py` 将确认后的核心源码在 `HEAD` 时的精确内容导出到 `<output_dir>/lessons/<lesson_id>/snapshots/`。
    - 按 `templates/resources-index.md` 生成 `<output_dir>/RESOURCES.md`。
    - 按 `templates/lesson-guide.md` 与 `references/teaching-style.md` 生成 `<output_dir>/lessons/<lesson_id>/README.md`。
-   - 为本课关键快照添加围栏外讲解；以同一 commit 和文件列表运行 `export_snapshots.py --verify`，核对全部源码围栏与原文件一致，再检查 README 的阅读顺序、链接和讲解是否一致。
+   - 为本课核心快照添加围栏外分段讲解（超过 25 行或含多职责块的文件必须分段，覆盖四类必讲点）；以同一 commit 和文件列表运行 `export_snapshots.py --verify` 核验源码无损，并自检无多职责文件被压缩成单段摘要、无未解释的关键参数或跨文件契约，再核对 README 的阅读顺序与链接。
    - 按 `templates/readme-guide.md` 生成 `<output_dir>/README.md`（项目总览 + 课程目录 + 技术维度跳转索引）。
    - 按 `references/manifest-and-incremental.md` 写入 Schema v2 格式的 `<output_dir>/.manifest.json`。
 
@@ -110,7 +110,7 @@ description: >
    - 核验新增/升级技术版本的官方文档并同步更新 `RESOURCES.md`。
    - 运行 `scripts/export_snapshots.py --commit <to_commit>` 导出本课新增/改动核心文件的只读快照到 `<output_dir>/lessons/<lesson_id>/snapshots/`。
    - 按 `templates/lesson-guide.md` 生成新课 `<output_dir>/lessons/<lesson_id>/README.md`（不篡改任何前序课程的正文与快照）。
-   - 仅在新课快照中添加就地讲解，运行 `export_snapshots.py --verify` 核验源码；阅读并检查新增链路、链接、参数解释与未完成事项的状态。
+   - 仅在新课快照中添加围栏外分段讲解（超过 25 行或含多职责块的文件必须分段，覆盖四类必讲点），运行 `export_snapshots.py --verify` 核验源码无损并自检快照讲解深度；阅读并检查新增链路、链接、参数解释与未完成事项的状态。
    - 增量更新 `<output_dir>/README.md`（追加课程目录行、更新技术维度跳转索引与最新同步基准，**严格保留**受保护区）。
    - 更新 `.manifest.json`（追加新课条目到 `lessons[]`，更新 `technologies` 与 `last_commit` / `last_synced_at`）。
 
@@ -123,7 +123,7 @@ description: >
      - 引入晚于最后一课（属于 `last_commit..HEAD` 的新代码）→ 提示用户“这是新提交引入的内容，建议直接用 `lesson` 生成下一课，或确认补进最新一课”。
      - 若存在多课歧义或体量较大更适合单开补充专题课 → 简短询问用户确认落点。
 2. **核验官方文档与补采快照**：按 `references/official-docs-policy.md` 核验官方文档并更新 `RESOURCES.md`；用 `scripts/export_snapshots.py --commit <target_lesson_to_commit>` 补采对应源码快照。
-   - 若补采文件已存在，保留其原有讲解；只对新增教学点补讲。添加讲解后以目标课的 `to_commit` 运行 `export_snapshots.py --verify`，不得以当前源码覆盖旧课快照。
+   - 若补采文件已存在，保留其原有讲解；只对新增教学点补讲并遵守分段与四类必讲点要求。添加讲解后以目标课的 `to_commit` 运行 `export_snapshots.py --verify` 并自检讲解深度，不得以当前源码覆盖旧课快照。
 3. **直接写入并同步索引**：
    - 将补充内容（含选型 Why、三层来源隔离与快照链接）写入目标课 `README.md`，严格保留 `USER_SUPPLEMENTS` 区块。
    - 更新根 `README.md` 的「技术维度知识索引」与 `.manifest.json`（标记 `origin: "user_added"`，若原在 `excluded_technologies` 中则移除），并向用户汇报写入位置与摘要。

@@ -143,3 +143,19 @@ def test_self_contained_lesson_docs_keep_the_reading_order_and_script_contract()
     for workflow in ("Workflow 1", "Workflow 2", "Workflow 3"):
         section = skill.split("## " + workflow, 1)[1].split("## Workflow", 1)[0]
         assert "讲解" in section and "--verify" in section
+
+
+def test_snapshot_deep_dive_segmentation_and_four_required_points():
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    style = (SKILL_ROOT / "references/teaching-style.md").read_text(encoding="utf-8")
+    grounding = (SKILL_ROOT / "references/source-grounding-and-commits.md").read_text(encoding="utf-8")
+    guide = (SKILL_ROOT / "templates/lesson-guide.md").read_text(encoding="utf-8")
+    changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    for text in (skill, style, grounding, guide):
+        assert "25 行" in text
+        assert "跨文件契约" in text
+    assert "四类必讲点" in grounding
+    assert "边界与易错点" in grounding
+    assert "正反范例对照" in grounding
+    assert "[v2.2.0]" in changelog

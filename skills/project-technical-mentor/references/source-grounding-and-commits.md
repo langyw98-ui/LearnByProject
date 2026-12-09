@@ -5,7 +5,8 @@
 Every reference to the target repository's code must be grounded in actual files read from the repository (at the lesson's target commit) and paired with the lesson's read-only snapshot when exported:
 
 - **With lesson snapshot (preferred)**:
-  `` [`config/settings.py#L8-L32`](./snapshots/config/settings.py.md)（原路径：`config/settings.py#L8-L32`, commit `42bfaf4`） ``
+  `` [`config/settings.py`](./snapshots/config/settings.py.md)（原路径：`config/settings.py#L8-L32`, commit `42bfaf4`） ``
+  *(Avoid putting `#L8-L32` directly on the `.md` snapshot link, because Markdown headings and in-place explanation blocks shift line numbers relative to the raw source file; link to the snapshot file or its `### 讲解 N｜<主题>` heading instead, and keep original source line numbers inside parentheses for provenance.)*
 - **Without snapshot (minor incidental mention)**:
   `` `path/to/file#L12-L45` (commit `a1b2c3d`) `` (or `(无 Git Commit 记录)` in non-Git repositories).
 - **Verification rule**: Read the cited file at the target commit before writing the reference. Never guess line numbers, invent helper paths, or fabricate call chains.
@@ -15,7 +16,17 @@ Every reference to the target repository's code must be grounded in actual files
 Because source files evolve across milestones, citing only live workspace paths causes beginners to get lost when later commits rewrite or expand those files. Each lesson therefore keeps an independent, read-only copy of its core source files:
 
 - **How to export**: Always use `scripts/export_snapshots.py` (which uses `git show <commit>:<path>`) rather than hand-copying code into Markdown. This guarantees exact fidelity and avoids transcription errors.
-- **讲解层**：导出后可在相关代码段之前或之后写 `### 讲解 1｜<主题>`，按“作用、关键写法、为何这样用、关联文件”说明。讲解必须位于围栏之外，不伪装成原源码注释；较长文件可分段代码，较短文件可用单段代码。生成器只负责抽取源码，不凭源码自动臆造解释。
+- **讲解层（快照承担代码精读职责）**：导出源码后，在代码围栏之外编写 `### 讲解 N｜<主题>`（编号从 1 开始），按“作用、关键写法、为何这样用、关联文件”就地拆解代码。讲解必须位于围栏之外，不伪装成原源码注释；生成器只负责抽取源码，不凭源码自动臆造解释。
+  - **强制分段门槛**：凡是**超过 25 行**或**包含 2 个及以上独立职责块**的文件（如配置汇总、Compose 编排、数据迁移、部署脚本），**必须**按逻辑块拆成多个代码围栏，每块配对应的 `### 讲解 N｜<主题>`；**禁止**在文件顶部写一段 3~4 行摘要后把整份多职责文件原封不动倾倒在一个大代码块里。25 行以内且职责单一的短文件可保持单段代码，但仍须讲清其中的非显而易见写法。
+  - **四类必讲点**（代码段中出现以下内容时必须拆开讲透）：
+    1. **核心语句与语法/框架机制**：非显而易见的语言特性、框架约定、CLI 或配置语法（例如 Compose 的 `${VAR:?...}` vs `${VAR:-0}`、Nginx 的 `location ^~`、Django `RunPython` 的 `apps.get_model()` 历史模型机制、手写 SQL 背后的多表继承结构）。
+    2. **关键参数与取值原因**：重要标志位、超时、安全项或默认值为何这样配置，改掉会有什么影响（例如 `uv sync --frozen --no-dev --no-install-project`、`SECURE_HSTS_SECONDS`、`umask 077`）。
+    3. **跨文件契约与上下游联动**：明确指出这几行代码与项目内哪份文件的哪处配置是一对契约（例如 `healthcheck.py` 构造 `Host` 与 `X-Forwarded-Proto` ↔ `settings.py` 的 `ALLOWED_HOSTS` 与 `SECURE_PROXY_SSL_HEADER` ↔ `nginx.conf` 的 `proxy_set_header`）。
+    4. **边界与易错点**：本仓库特化写法与官方常规写法的差异、容易被初学者误解的机制或尚未完成的边界。
+  - **克制边界（不逐行翻译）**：不逐行解释普通 `import`、自解释变量赋值或纯样板代码。
+  - **正反范例对照**：
+    - ❌ **过浅（禁止）**：在 60 行 `settings.py` 顶部只写「前半部分校验环境变量，中间配置 app，末尾配置安全项」，下面贴一个 60 行未分段的代码块。
+    - ✅ **合格（分段精读）**：将 `settings.py` 按职责拆成「`### 讲解 1｜启动前环境变量与 Host/Origin 校验`」「`### 讲解 2｜DATABASE_URL 解析与 PostgreSQL 连接`」「`### 讲解 3｜INSTALLED_APPS、中间件与模板发现`」「`### 讲解 4｜Staging HTTPS 安全头与反代契约`」四组“讲解 + 对应代码围栏”，逐段讲清上述四类必讲点，且四段围栏顺序拼接后与原文件逐字节一致。
 - **保真检查**：抽取快照中全部代码围栏的内容，按顺序拼接后必须与目标 commit 文件内容一致；Markdown 标题、导航和讲解不参与比对。完成讲解后用原导出参数加 `--verify` 检查。已存在且源码一致的快照保留讲解；源码不一致时导出器报错，不自动覆盖。没有末尾换行的文本文件不能无损放入标准 Markdown 围栏，导出器会明确跳过，需另行处理并标注限制。
 - **What to include**: Only the core source, config, migration, and deployment files actually explained in this lesson. Exclude lockfiles (`uv.lock`, `package-lock.json`), binary assets, generated build artifacts, and unrelated files.
 - **Why `.md` wrappers (`snapshots/<rel_path>.md`)**:
