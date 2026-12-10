@@ -129,3 +129,27 @@ def test_scan_docker_go_rust_poetry_and_ignored_dirs(tmp_path: Path):
     assert by_path["pyproject.toml"]["dependencies"]["pytest"] == ">=8.0"
     assert by_path["pyproject.toml"]["dependencies"]["httpx"] == "^0.27"
     assert any("docker" in h for h in data["framework_hints"])
+
+
+def test_scan_outputs_project_structure_from_git_head_without_dirty_untracked(tmp_path: Path):
+    _init_git_repo(tmp_path)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/settings.py").write_text("DEBUG = False\n")
+    (tmp_path / "deploy").mkdir()
+    (tmp_path / "deploy/nginx.conf").write_text("server {}\n")
+    (tmp_path / "manage.py").write_text("#!/usr/bin/env python\n")
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-m", "init layout")
+
+    # Dirty untracked file must not appear in git_head project_structure
+    (tmp_path / "scratch.py").write_text("tmp = 1\n")
+
+    proc = subprocess.run([sys.executable, str(SCRIPT), str(tmp_path)], check=True, capture_output=True, text=True)
+    data = json.loads(proc.stdout)
+
+    ps = data["project_structure"]
+    assert ps["source"] == "git_head"
+    assert ps["truncated"] is False
+    assert ps["top_level_dirs"] == ["config", "deploy"]
+    assert ps["files"] == ["config/settings.py", "deploy/nginx.conf", "manage.py"]
+    assert "scratch.py" not in ps["files"]

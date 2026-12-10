@@ -129,15 +129,14 @@ def _get_dirty_files(repo_path: Path) -> list[str]:
 
 
 def _get_commits(
-    repo_path: Path, from_commit: str, to_commit: str = "HEAD"
+    repo_path: Path, from_commit: str | None, to_commit: str = "HEAD"
 ) -> list[dict[str, Any]]:
-    proc = _run_git(
-        repo_path,
-        "log",
-        "--format=%H%x1f%h%x1f%s",
-        "--name-only",
-        f"{from_commit}..{to_commit}",
-    )
+    rev_spec = f"{from_commit}..{to_commit}" if from_commit else to_commit
+    git_args = ["log", "--format=%H%x1f%h%x1f%s", "--name-only"]
+    if not from_commit:
+        git_args.extend(["-n", "50"])
+    git_args.append(rev_spec)
+    proc = _run_git(repo_path, *git_args)
     if proc is None or proc.returncode != 0:
         return []
 
@@ -166,6 +165,106 @@ def _get_commits(
                 current["files"].append(norm_path)
 
     return commits
+
+
+def _is_ignored_repo_path(
+    rel_posix: str, output_dir: str, manifest_rel: str | None
+) -> bool:
+    if _is_doc_or_manifest_output(rel_posix, output_dir, manifest_rel):
+        return True
+    parts = [p for p in rel_posix.split("/") if p]
+    return any(part in IGNORED_DIRS for part in parts[:-1])
+
+
+def _get_git_name_status(
+    repo_path: Path,
+    from_commit: str,
+    to_commit: str,
+    output_dir: str,
+    manifest_rel: str | None,
+) -> tuple[list[dict[str, str]], list[str]]:
+    proc = _run_git(
+        repo_path, "diff", "--name-status", "-M", f"{from_commit}..{to_commit}"
+    )
+    if proc is None or proc.returncode != 0:
+        return [], []
+
+    statuses: list[dict[str, str]] = []
+    raw_paths: list[str] = []
+    for raw_line in proc.stdout.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        parts = line.split("\t")
+        if len(parts) < 2:
+            continue
+        code = parts[0].strip()
+        short_code = code[0] if code else "M"
+        if short_code in ("R", "C") and len(parts) >= 3:
+            old_path = _normalize_posix(parts[1].strip('"'))
+            new_path = _normalize_posix(parts[2].strip('"'))
+            if not new_path or _is_ignored_repo_path(new_path, output_dir, manifest_rel):
+                continue
+            statuses.append(
+                {"path": new_path, "status": short_code, "old_path": old_path}
+            )
+            raw_paths.append(new_path)
+        else:
+            path = _normalize_posix(parts[1].strip('"'))
+            if not path or _is_ignored_repo_path(path, output_dir, manifest_rel):
+                continue
+            statuses.append({"path": path, "status": short_code})
+            raw_paths.append(path)
+
+    statuses.sort(key=lambda item: item["path"])
+    return statuses, raw_paths
+
+
+def _get_git_tree_files(
+    repo_path: Path,
+    commit: str,
+    output_dir: str,
+    manifest_rel: str | None,
+) -> tuple[list[dict[str, str]], list[str]]:
+    proc = _run_git(repo_path, "ls-tree", "-r", "--name-only", commit)
+    if proc is None or proc.returncode != 0:
+        return [], []
+
+    files: list[str] = []
+    for raw_line in proc.stdout.splitlines():
+        path = _normalize_posix(raw_line.strip().strip('"'))
+        if not path or _is_ignored_repo_path(path, output_dir, manifest_rel):
+            continue
+        files.append(path)
+    files.sort()
+    statuses = [{"path": p, "status": "A"} for p in files]
+    return statuses, files
+
+
+def _find_lesson(manifest: dict[str, Any], selector: str) -> dict[str, Any] | None:
+    lessons = manifest.get("lessons")
+    if not isinstance(lessons, list):
+        return None
+    target = selector.strip()
+    if not target:
+        return None
+
+    target_num: int | None = None
+    if target.isdigit():
+        target_num = int(target)
+
+    for lesson in lessons:
+        if not isinstance(lesson, dict):
+            continue
+        lesson_id = str(lesson.get("id", ""))
+        if lesson_id == target:
+            return lesson
+        if target_num is not None:
+            if lesson.get("number") == target_num:
+                return lesson
+            if lesson_id.startswith(f"{target_num:02d}-"):
+                return lesson
+    return None
 
 
 def _sha256_file(path: Path) -> str:
@@ -328,7 +427,10 @@ def _classify_changed_files(
 
 
 def diff_manifest(
-    repo_path: Path, manifest_path: Path, to_commit: str = "HEAD"
+    repo_path: Path,
+    manifest_path: Path,
+    to_commit: str = "HEAD",
+    lesson: str | None = None,
 ) -> dict[str, Any]:
     """Compute incremental changes between a repository and `.manifest.json`."""
     root = Path(repo_path).resolve()
@@ -349,6 +451,144 @@ def diff_manifest(
     manifest_git_enabled = bool(manifest.get("git_enabled", False))
     repo_is_git = _is_git_repo(root)
 
+    if lesson is not None:
+        matched_lesson = _find_lesson(manifest, lesson)
+        if matched_lesson is None:
+            return {
+                "status": "lesson_not_found",
+                "mode": "git" if (manifest_git_enabled and repo_is_git) else "fallback_hash",
+                "lesson_id": lesson,
+                "lesson_number": None,
+                "from_commit": None,
+                "to_commit": None,
+                "dirty": bool(_get_dirty_files(root)) if repo_is_git else False,
+                "dirty_files": _get_dirty_files(root) if repo_is_git else [],
+                "commits": [],
+                "changed_files_status": [],
+                "changed_manifests": [],
+                "changed_files_by_tech": {},
+                "changed_files_by_lesson": {},
+                "unmapped_changed_files": [],
+                "warning": f"Lesson '{lesson}' was not found in .manifest.json.",
+            }
+
+        lesson_id = str(matched_lesson.get("id", lesson))
+        lesson_number = matched_lesson.get("number")
+        lesson_from = matched_lesson.get("from_commit")
+        lesson_to = matched_lesson.get("to_commit")
+        dirty_files = _get_dirty_files(root) if repo_is_git else []
+
+        if not (manifest_git_enabled and repo_is_git) or not isinstance(lesson_to, str) or not lesson_to.strip():
+            return {
+                "status": "commit_not_found",
+                "mode": "git" if repo_is_git else "fallback_hash",
+                "lesson_id": lesson_id,
+                "lesson_number": lesson_number,
+                "from_commit": lesson_from,
+                "to_commit": lesson_to,
+                "dirty": bool(dirty_files),
+                "dirty_files": dirty_files,
+                "commits": [],
+                "changed_files_status": [],
+                "changed_manifests": [],
+                "changed_files_by_tech": {},
+                "changed_files_by_lesson": {},
+                "unmapped_changed_files": [],
+                "warning": (
+                    f"Lesson '{lesson_id}' does not have a valid Git commit anchor for historical diff."
+                ),
+            }
+
+        target_proc = _run_git(root, "rev-parse", f"{lesson_to}^{{commit}}")
+        target_commit = (
+            target_proc.stdout.strip()
+            if target_proc is not None and target_proc.returncode == 0
+            else None
+        )
+        if target_commit is None:
+            return {
+                "status": "commit_not_found",
+                "mode": "git",
+                "lesson_id": lesson_id,
+                "lesson_number": lesson_number,
+                "from_commit": lesson_from,
+                "to_commit": lesson_to,
+                "dirty": bool(dirty_files),
+                "dirty_files": dirty_files,
+                "commits": [],
+                "changed_files_status": [],
+                "changed_manifests": [],
+                "changed_files_by_tech": {},
+                "changed_files_by_lesson": {},
+                "unmapped_changed_files": [],
+                "warning": (
+                    f"Lesson '{lesson_id}' to_commit '{lesson_to}' was not found in git history."
+                ),
+            }
+
+        if isinstance(lesson_from, str) and lesson_from.strip():
+            from_proc = _run_git(root, "rev-parse", f"{lesson_from}^{{commit}}")
+            resolved_from = (
+                from_proc.stdout.strip()
+                if from_proc is not None and from_proc.returncode == 0
+                else None
+            )
+            if resolved_from is None:
+                return {
+                    "status": "commit_not_found",
+                    "mode": "git",
+                    "lesson_id": lesson_id,
+                    "lesson_number": lesson_number,
+                    "from_commit": lesson_from,
+                    "to_commit": target_commit,
+                    "dirty": bool(dirty_files),
+                    "dirty_files": dirty_files,
+                    "commits": [],
+                    "changed_files_status": [],
+                    "changed_manifests": [],
+                    "changed_files_by_tech": {},
+                    "changed_files_by_lesson": {},
+                    "unmapped_changed_files": [],
+                    "warning": (
+                        f"Lesson '{lesson_id}' from_commit '{lesson_from}' was not found in git history."
+                    ),
+                }
+            changed_files_status, raw_changed_files = _get_git_name_status(
+                root, resolved_from, target_commit, output_dir, manifest_rel
+            )
+            commits = _get_commits(root, resolved_from, target_commit)
+        else:
+            resolved_from = None
+            changed_files_status, raw_changed_files = _get_git_tree_files(
+                root, target_commit, output_dir, manifest_rel
+            )
+            commits = _get_commits(root, None, target_commit)
+
+        (
+            changed_manifests,
+            changed_files_by_tech,
+            changed_files_by_lesson,
+            unmapped_changed_files,
+        ) = _classify_changed_files(raw_changed_files, manifest, output_dir, manifest_rel)
+
+        return {
+            "status": "ok",
+            "mode": "git",
+            "lesson_id": lesson_id,
+            "lesson_number": lesson_number,
+            "from_commit": resolved_from,
+            "to_commit": target_commit,
+            "dirty": bool(dirty_files),
+            "dirty_files": dirty_files,
+            "commits": commits,
+            "changed_files_status": changed_files_status,
+            "changed_manifests": changed_manifests,
+            "changed_files_by_tech": changed_files_by_tech,
+            "changed_files_by_lesson": changed_files_by_lesson,
+            "unmapped_changed_files": unmapped_changed_files,
+            "warning": None,
+        }
+
     if manifest_git_enabled and repo_is_git:
         target_proc = _run_git(root, "rev-parse", f"{to_commit}^{{commit}}")
         target_commit = (
@@ -368,6 +608,7 @@ def diff_manifest(
                 "dirty": bool(dirty_files),
                 "dirty_files": dirty_files,
                 "commits": [],
+                "changed_files_status": [],
                 "changed_manifests": [],
                 "changed_files_by_tech": {},
                 "changed_files_by_lesson": {},
@@ -391,6 +632,7 @@ def diff_manifest(
                 "dirty": bool(dirty_files),
                 "dirty_files": dirty_files,
                 "commits": [],
+                "changed_files_status": [],
                 "changed_manifests": [],
                 "changed_files_by_tech": {},
                 "changed_files_by_lesson": {},
@@ -402,11 +644,8 @@ def diff_manifest(
                 ),
             }
 
-        diff_proc = _run_git(root, "diff", "--name-only", f"{last_commit}..{target_commit}")
-        raw_changed_files = (
-            [line.strip().strip('"') for line in diff_proc.stdout.splitlines() if line.strip()]
-            if diff_proc is not None and diff_proc.returncode == 0
-            else []
+        changed_files_status, raw_changed_files = _get_git_name_status(
+            root, last_commit, target_commit, output_dir, manifest_rel
         )
         commits = _get_commits(root, last_commit, target_commit)
 
@@ -431,6 +670,7 @@ def diff_manifest(
             "dirty": bool(dirty_files),
             "dirty_files": dirty_files,
             "commits": commits,
+            "changed_files_status": changed_files_status,
             "changed_manifests": changed_manifests,
             "changed_files_by_tech": changed_files_by_tech,
             "changed_files_by_lesson": changed_files_by_lesson,
@@ -457,10 +697,21 @@ def diff_manifest(
     )
     current_hashes = _compute_file_hashes(root, output_dir, manifest_abs)
 
-    all_paths = set(old_hashes.keys()) | set(current_hashes.keys())
-    raw_changed_files = sorted(
-        p for p in all_paths if old_hashes.get(p) != current_hashes.get(p)
-    )
+    all_paths = sorted(set(old_hashes.keys()) | set(current_hashes.keys()))
+    raw_changed_files: list[str] = []
+    changed_files_status: list[dict[str, str]] = []
+    for p in all_paths:
+        if old_hashes.get(p) == current_hashes.get(p):
+            continue
+        if _is_ignored_repo_path(p, output_dir, manifest_rel):
+            continue
+        raw_changed_files.append(p)
+        if p not in old_hashes:
+            changed_files_status.append({"path": p, "status": "A"})
+        elif p not in current_hashes:
+            changed_files_status.append({"path": p, "status": "D"})
+        else:
+            changed_files_status.append({"path": p, "status": "M"})
 
     (
         changed_manifests,
@@ -479,6 +730,7 @@ def diff_manifest(
         "dirty": False,
         "dirty_files": [],
         "commits": [],
+        "changed_files_status": changed_files_status,
         "changed_manifests": changed_manifests,
         "changed_files_by_tech": changed_files_by_tech,
         "changed_files_by_lesson": changed_files_by_lesson,
@@ -504,6 +756,12 @@ def main(argv: list[str] | None = None) -> int:
         default="HEAD",
         help="Target Git commit SHA/ref to diff up to (default: HEAD)",
     )
+    parser.add_argument(
+        "--lesson",
+        dest="lesson",
+        default=None,
+        help="Optional existing lesson id or number to recompute historical file changes for refresh",
+    )
     args = parser.parse_args(argv)
 
     if not args.repo_path.exists() or not args.repo_path.is_dir():
@@ -520,7 +778,12 @@ def main(argv: list[str] | None = None) -> int:
         )
         return 1
 
-    result = diff_manifest(args.repo_path, args.manifest, to_commit=args.to_commit)
+    result = diff_manifest(
+        args.repo_path,
+        args.manifest,
+        to_commit=args.to_commit,
+        lesson=args.lesson,
+    )
     print(json.dumps(result, indent=2))
     return 0
 

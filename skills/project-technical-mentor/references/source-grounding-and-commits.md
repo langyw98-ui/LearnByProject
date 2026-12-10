@@ -64,4 +64,4 @@ Do **not** create optimization notes for:
 - Adding, renaming, or removing ordinary business fields/endpoints without a new technical pattern.
 - Formatting, linting, comment-only, or trivial typo/bug fixes that carry no transferable technical lesson.
 
-When an optimization qualifies, document it using `templates/optimization-note.md` inside the lesson's Section 5 and record its metadata (`id`, `title`, `from_commit`, `to_commit`, `source_refs`) in `.manifest.json`.
+When an optimization qualifies, document it using `templates/optimization-note.md` inside the lesson's Section 7 and record its metadata (`id`, `title`, `from_commit`, `to_commit`, `source_refs`) in `.manifest.json`.

@@ -3,7 +3,7 @@ name: project-technical-mentor
 description: >
   以真实项目源码与 Git 提交阶段为驱动，结合对应版本官方文档，按「一课一阶段（独立文件夹 + 只读源码快照）」生成并增量演进项目实战教学文档（docs/learning/）。
   Generate and incrementally evolve lesson-driven, project-perspective teaching documentation grounded in pinned official docs, repository source code, read-only per-lesson code snapshots, and Git commit milestones.
-  Triggers on explicit commands (`init`, `lesson`, `next`, `add`, `supplement`) or requests to generate/advance project learning lessons, add missing tech topics, or save Q&A explanations into project docs.
+  Triggers on explicit commands (`init`, `lesson`, `next`, `add`, `supplement`, `refresh`) or requests to generate/advance project learning lessons, upgrade existing lessons to the latest template, add missing tech topics, or save Q&A explanations into project docs.
 ---
 
 # Project Technical Mentor
@@ -12,14 +12,15 @@ description: >
 
 ## Command Dispatch
 
-根据用户显式命令或自然语言意图分发到以下 4 条工作流之一；若意图不明确，先确认属于哪一种模式：
+根据用户显式命令或自然语言意图分发到以下 5 条工作流之一；若意图不明确，先确认属于哪一种模式：
 
 | 命令 | 显式调用示例 | 自然语言触发示例 | 核心行为 | 确认节奏 |
 |---|---|---|---|---|
-| `init` | `init` / `init --output-dir docs/study` | 「为这个项目生成教学文档」「初始化第 1 课」 | 扫描仓库、提炼首阶段目标与技术选型理由、导出源码快照、生成总导读/索引/第 1 课与 `.manifest.json` | **两步确认** |
-| `lesson`（别名 `next`） | `lesson` / `lesson --to <commit>` | 「生成下一课」「同步最新提交生成新课程」 | 默认对比 `last_commit..HEAD`（可选 `--to <commit>`），跳过前课已讲基础，针对新目标/新技术/新代码生成第 N 课及快照 | **两步确认** |
+| `init` | `init` / `init --output-dir docs/study` | 「为这个项目生成教学文档」「初始化第 1 课」 | 扫描仓库、提炼首阶段目标/目录全景与技术选型理由、导出源码快照、生成总导读/索引/第 1 课与 `.manifest.json` | **两步确认** |
+| `lesson`（别名 `next`） | `lesson` / `lesson --to <commit>` | 「生成下一课」「同步最新提交生成新课程」 | 默认对比 `last_commit..HEAD`（可选 `--to <commit>`），跳过前课已讲基础，针对新目标/文件变化/新技术/新代码生成第 N 课及快照 | **两步确认** |
 | `add` | `add <主题>` / `add --lesson 01 <主题>` | 「给第 1 课补上 Nginx 配置」「把项目里的 HTMX 补进去」 | 核实源码与引入 commit，自动或按指定归位到对应课次（并按该课 `to_commit` 补采快照），登记 `origin: "user_added"` | **直接写入** |
 | `supplement` | `supplement <具体问题>` / `supplement --lesson 01 <问题>` / `supplement` | 「把刚才关于 select_related 的问答补充进文档」 | 结合源码与官方文档提炼问答条目，自动定位对应课程（或全局 `README.md`）写入受保护区并登记 `user_supplements` | **直接写入** |
+| `refresh` | `refresh --lesson 01` / `refresh --all` / `refresh` | 「用新模板升级已有课程」「给旧课补上目录结构讲解」 | 按 `.manifest.json` 记录的历史 `from_commit..to_commit` 复算目录/文件变化，安全升级已有课程 `README.md` 结构，严格保留快照与受保护区 | **确认后写入** |
 
 ## Progressive Disclosure: When to Read References & Templates
 
@@ -30,7 +31,7 @@ description: >
 - **源码引用、只读快照规范、Commit 追溯与优化判定门槛**：读取 `references/source-grounding-and-commits.md`
 - **`.manifest.json` Schema v2、脚本契约、课程定位规则与用户沉淀保护**：读取 `references/manifest-and-incremental.md`
 - **生成/更新具体文档前按需加载对应模板**：
-  - 单课教学正文（目标 → 必需概念 → 端到端链路 → 关键设计取舍 → 快照阅读顺序）：`templates/lesson-guide.md`
+  - 单课教学正文（目标 → 目录结构与文件变化 → 必需概念 → 端到端链路 → 关键设计取舍 → 快照阅读顺序）：`templates/lesson-guide.md`
   - 项目总导读（课程目录 + 技术维度跳转索引）：`templates/readme-guide.md`
   - 官方文档版本与来源索引：`templates/resources-index.md`
   - Commit 优化演进笔记片段：`templates/optimization-note.md`
@@ -58,11 +59,13 @@ description: >
     `uv run --with pyyaml python3 <skill_dir>/scripts/scan_repo.py <repo_path> --output-dir <output_dir>`
   - 标准库直接运行（无 `uv` 或离线环境）：
     `python3 <skill_dir>/scripts/scan_repo.py <repo_path> --output-dir <output_dir>`
-- **增量差异分析（`lesson`）**：
+- **增量差异分析（`lesson`）与历史课次复算（`refresh`）**：
   - 默认（`last_commit..HEAD`）：
     `python3 <skill_dir>/scripts/diff_manifest.py <repo_path> --manifest <output_dir>/.manifest.json`
   - 指定截止提交（`last_commit..<commit>`）：
     `python3 <skill_dir>/scripts/diff_manifest.py <repo_path> --manifest <output_dir>/.manifest.json --to <commit>`
+  - 复算已有课次的历史目录树或 `A/M/D/R` 变更（`refresh`）：
+    `python3 <skill_dir>/scripts/diff_manifest.py <repo_path> --manifest <output_dir>/.manifest.json --lesson <lesson_id_or_number>`
 - **只读源码快照导出（`init`、`lesson`、`add`）**：
   - `python3 <skill_dir>/scripts/export_snapshots.py <repo_path> --commit <sha_or_HEAD> --out <output_dir>/lessons/<lesson_id>/snapshots --files <file1> <file2> ...`
   - 完成快照讲解后以同样参数追加 `--verify`；已存在且源码一致的快照不会被导出器覆盖，源码不一致则报错。
@@ -73,12 +76,12 @@ description: >
 ## Workflow 1: `init`（初始化课程体系并生成第 1 课）
 
 1. **扫描与工作区检查**：运行 `scripts/scan_repo.py`。若 `git.dirty == true`，触发 **Dirty Worktree Gate** 暂停等待用户决定。若 `git.enabled == false`，记录为非 Git 模式（保存 `file_hashes` 以支持后续哈希增量对比）。
-2. **代码核实与阶段目标提炼**：基于 `HEAD` 阅读入口文件、配置与核心业务源码：
+2. **代码核实与阶段目标提炼**：基于 `HEAD` 阅读入口文件、配置、核心业务源码及 `scan_repo.py` 返回的 `project_structure`：
    - 剔除「清单里声明但项目未实际使用」的依赖。
-   - 从项目视角提炼**第 1 课的阶段目标**、**每项技术的选型理由（Why）**、**跨技术实现主线**以及**需要纳入快照的核心源码文件清单**（跳过锁文件、二进制和无关文件）。
+   - 从项目视角提炼**第 1 课的阶段目标**、**项目目录结构全景与文件组织最佳实践**、**每项技术的选型理由（Why）**、**跨技术实现主线**以及**需要纳入快照的核心源码文件清单**（跳过锁文件、二进制和无关文件）。
 3. **两步确认 Checkpoint（必须等待用户确认）**：向用户展示第 1 课教学提案：
    - 拟定的第 1 课主题、目录名（如 `01-m0-skeleton-and-deployment`）与阶段目标
-   - 识别出的实际已用技术栈、版本及拟覆盖的核心知识点
+   - 识别出的项目顶层目录结构概况、实际已用技术栈、版本及拟覆盖的核心知识点
    - 拟导出到 `snapshots/` 的核心源码文件列表
    等待用户确认、删减（划掉的技术写入 `excluded_technologies`）或微调后再写文件。
 4. **官方文档核验、快照导出与文档生成**：
@@ -97,12 +100,13 @@ description: >
    - 运行 `scripts/diff_manifest.py`（若用户指定 `--to <commit>` 则透传 `--to`）。若 `dirty == true`，触发 **Dirty Worktree Gate** 暂停等待用户决定。
    - 若 `status == "no_changes"`，告知用户目标区间无新代码变动，无需生成新课。
    - 若 `status == "commit_not_found"`（如 rebase/force-push），按 `references/manifest-and-incremental.md` 的恢复流程提示用户核对并重建基准。
-2. **增量去重与课程策划**：结合 `commits`、`changed_manifests`、`changed_files_by_tech`、`changed_files_by_lesson`、`unmapped_changed_files` 与 `.manifest.json` 中已讲知识点：
-   - 提炼本提交区间的**项目阶段目标**。
-   - 严格区分：**本课全新引入的技术**（讲 Why + 最小前置 + 官方用法 + 新代码）、**前课已讲技术的新特性**（跳过基础科普，直讲为何需要该新特性 + 官方用法 + 新代码）、**有价值的实质性优化/重构**（满足优化判定门槛时写入第 5 节）。
+2. **增量去重与课程策划**：结合 `commits`、`changed_files_status`（`A/M/D/R`）、`changed_manifests`、`changed_files_by_tech`、`changed_files_by_lesson`、`unmapped_changed_files` 与 `.manifest.json` 中已讲知识点：
+   - 提炼本提交区间的**项目阶段目标**与**增量目录/文件变化**（含未导出快照但影响理解的支撑文件定位）；判断本阶段是否出现新分层/新目录/目录重构，以决定第 2.2 节「文件组织方式与最佳实践」是展开讲解还是一句话略过。
+   - 严格区分：**本课全新引入的技术**（讲 Why + 最小前置 + 官方用法 + 新代码）、**前课已讲技术的新特性**（跳过基础科普，直讲为何需要该新特性 + 官方用法 + 新代码）、**有价值的实质性优化/重构**（满足优化判定门槛时写入第 7 节）。
    - 忽略已在 `excluded_technologies` 中的技术（除非用户主动要求）；若区间内仅为纯业务增删/文案修改且无新教学点，在 Checkpoint 坦诚提示用户，避免强行注水。
 3. **两步确认 Checkpoint（必须等待用户确认）**：向用户展示下一课提案：
    - 课程编号、目录名（如 `02-<stage-slug>`）、覆盖的 Commit 区间与阶段目标
+   - 本阶段目录与文件增删改概况（以及是否触发「文件组织方式与最佳实践」展开）
    - 本课新讲技术/新特性清单（明确标注哪些前课已讲技术将被跳过/仅作链接回顾）
    - 拟写入的优化演进笔记（如有）与拟导出的增量源码快照文件清单
    等待用户确认后再执行写入。
@@ -138,3 +142,23 @@ description: >
    - 未指定时自动查 `.manifest.json`：命中单一课程的文件/知识点 → 写入该课 `README.md`；跨多课/全局架构问题 → 写入根 `README.md`；命中多课且有歧义 → 简短询问；无明显锚点 → 默认写入最新一课。
 3. **追加写入受保护区**：将新条目追加到目标文档的 `<!-- USER_SUPPLEMENTS_START -->` 与 `<!-- USER_SUPPLEMENTS_END -->` 之间，绝不覆盖已有沉淀内容。
 4. **登记保护与反馈**：在 `.manifest.json` 对应课程的 `user_supplements`（或根级 `readme_supplements`）中登记（含 `id`、`type: "qa"`、`title`、`added_at`），最后告知用户写入了哪一课及条目摘要。
+
+## Workflow 5: `refresh`（已有课程模板升级与历史回填）
+
+用于 Skill 模板或章节规范演进后（例如为已有课程补齐第 2 节「项目目录结构与本阶段文件变化」），在不破坏历史时间线、快照讲解和用户沉淀的前提下安全升级已有课程。
+
+1. **前置检查与历史复算**：
+   - 确认 `<output_dir>/.manifest.json` 存在；根据用户参数确定目标课范围：`--lesson <编号/id>` 升级单课，`--all` 升级全部已有课次；未指定范围时默认列出全部已有课次待确认。
+   - 对每门目标课运行 `scripts/diff_manifest.py <repo_path> --manifest <output_dir>/.manifest.json --lesson <lesson_id>`：
+     - 第 1 课（`from_commit: null`）获取 `to_commit` 时的完整已提交文件清单；
+     - 第 2 课及以后获取 `from_commit..to_commit` 精确的 `changed_files_status`（`A/M/D/R`）与 `commits`。
+   - 若返回 `status == "commit_not_found"`，向用户说明缺失的历史 commit 锚点并跳过该课（严禁以当前工作区文件冒充历史提交）。
+2. **确认 Checkpoint（确认后写入）**：向用户展示升级提案：
+   - 将升级的课次清单及各自的 `from_commit..to_commit` 历史锚点
+   - 每课拟增补/调整的章节摘要（如插入第 2 节、顺延后续章节编号、标注哪些课触发「文件组织方式与最佳实践」展开）
+   - 明确承诺保留全部 `snapshots/` 讲解与 `USER_SUPPLEMENTS` 受保护区
+   等待用户确认后再执行写入。
+3. **零破坏升级与核验**：
+   - 逐课更新目标 `lessons/<lesson_id>/README.md`：按最新 `templates/lesson-guide.md` 与 `references/teaching-style.md` 补齐缺失章节并顺延章节编号，保留原有正文核心内容，**严格原样保留** `<!-- USER_SUPPLEMENTS_START -->` ... `<!-- USER_SUPPLEMENTS_END -->`。
+   - **严禁覆盖或改写已有 `snapshots/*.md`**；若核验快照完整性，按该课 `to_commit` 运行 `export_snapshots.py --verify`。
+   - 不改动 `.manifest.json` 中的 `last_commit` 及各课 `from_commit`/`to_commit`；按需更新 `last_synced_at` 与根 `README.md` 的课程结构说明（严格保留受保护区），最后汇报每课变更摘要。

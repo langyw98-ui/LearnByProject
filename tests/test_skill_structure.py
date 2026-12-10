@@ -34,6 +34,7 @@ def test_lesson_guide_template_has_protection_markers_and_required_sections():
         "<!-- USER_SUPPLEMENTS_START -->",
         "<!-- USER_SUPPLEMENTS_END -->",
         "本课目标与代码范围",
+        "项目目录结构与本阶段文件变化",
         "必需概念",
         "端到端链路",
         "关键设计取舍",
@@ -82,7 +83,7 @@ def test_skill_md_frontmatter_commands_and_links():
     assert skill_md.startswith("---\n")
     assert "name: project-technical-mentor" in skill_md
     assert "description:" in skill_md
-    for cmd in ["init", "lesson", "next", "add", "supplement"]:
+    for cmd in ["init", "lesson", "next", "add", "supplement", "refresh"]:
         assert f"`{cmd}`" in skill_md, f"Missing command documentation: {cmd}"
     # Every referenced local path in references/, templates/, scripts/ must exist
     refs = re.findall(r"(?:references|templates|scripts)/[A-Za-z0-9_.-]+", skill_md)
@@ -122,7 +123,14 @@ def test_skill_requires_self_contained_lessons_and_annotated_fidelity():
 
 def test_self_contained_lesson_docs_keep_the_reading_order_and_script_contract():
     guide = (SKILL_ROOT / "templates/lesson-guide.md").read_text(encoding="utf-8")
-    headings = ["本课目标与代码范围", "必需概念", "端到端链路", "关键设计取舍", "快照阅读顺序"]
+    headings = [
+        "本课目标与代码范围",
+        "项目目录结构与本阶段文件变化",
+        "必需概念",
+        "端到端链路",
+        "关键设计取舍",
+        "快照阅读顺序",
+    ]
     positions = [guide.index("## " + str(i + 1) + ". " + title) for i, title in enumerate(headings)]
     assert positions == sorted(positions)
 
@@ -159,3 +167,23 @@ def test_snapshot_deep_dive_segmentation_and_four_required_points():
     assert "边界与易错点" in grounding
     assert "正反范例对照" in grounding
     assert "[v2.2.0]" in changelog
+
+
+def test_project_structure_section_and_refresh_workflow():
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    style = (SKILL_ROOT / "references/teaching-style.md").read_text(encoding="utf-8")
+    manifest = (SKILL_ROOT / "references/manifest-and-incremental.md").read_text(encoding="utf-8")
+    guide = (SKILL_ROOT / "templates/lesson-guide.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    assert "项目目录结构与本阶段文件变化" in guide
+    assert "文件组织方式与最佳实践" in guide
+    assert "按需触发" in guide
+    assert "按需触发" in style
+    assert "changed_files_status" in manifest
+    assert "project_structure" in manifest
+    assert "--lesson" in manifest
+    assert "## Workflow 5: `refresh`" in skill
+    assert "`refresh`" in readme
+    assert "[v2.3.0]" in changelog

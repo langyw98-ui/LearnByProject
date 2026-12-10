@@ -48,6 +48,7 @@ COMPOSE_FILENAMES = frozenset(
 
 FRONTEND_EXTS = frozenset({".html", ".css", ".js", ".ts", ".vue", ".jsx", ".tsx"})
 MAX_SAMPLES_PER_EXT = 5
+MAX_STRUCTURE_FILES = 300
 
 _PEP508_RE = re.compile(
     r"^\s*([A-Za-z0-9][A-Za-z0-9._-]*)(?:\[[^\]]*\])?\s*(.*)$"
@@ -369,6 +370,55 @@ def _detect_git_state(repo_path: Path) -> dict[str, Any]:
     }
 
 
+def _is_ignored_rel_path(rel_posix: str, norm_output_dir: str) -> bool:
+    parts = [p for p in rel_posix.split("/") if p]
+    if any(part in IGNORED_DIRS for part in parts[:-1]):
+        return True
+    if norm_output_dir and (
+        rel_posix == norm_output_dir or rel_posix.startswith(norm_output_dir + "/")
+    ):
+        return True
+    return False
+
+
+def _collect_project_structure(
+    root: Path,
+    git_info: dict[str, Any],
+    scanned_files: list[str],
+    norm_output_dir: str,
+) -> dict[str, Any]:
+    source = "worktree"
+    files: list[str] = []
+
+    if git_info.get("enabled") and git_info.get("head_commit"):
+        proc = _run_git(root, "ls-tree", "-r", "--name-only", str(git_info["head_commit"]))
+        if proc is not None and proc.returncode == 0:
+            source = "git_head"
+            for line in proc.stdout.splitlines():
+                rel = line.strip().strip('"').replace("\\", "/")
+                if not rel or _is_ignored_rel_path(rel, norm_output_dir):
+                    continue
+                files.append(rel)
+            files.sort()
+
+    if source == "worktree":
+        files = sorted(
+            f for f in scanned_files if not _is_ignored_rel_path(f, norm_output_dir)
+        )
+
+    top_level_dirs = sorted(
+        {f.split("/", 1)[0] for f in files if "/" in f}
+    )
+    truncated = len(files) > MAX_STRUCTURE_FILES
+    return {
+        "source": source,
+        "total_files": len(files),
+        "truncated": truncated,
+        "top_level_dirs": top_level_dirs,
+        "files": files[:MAX_STRUCTURE_FILES],
+    }
+
+
 def _sha256_file(path: Path) -> str:
     hasher = hashlib.sha256()
     with path.open("rb") as fh:
@@ -521,6 +571,9 @@ def scan_repository(repo_path: Path, output_dir: str = "docs/learning") -> dict[
     framework_hints = _detect_framework_hints(
         scanned_files, scanned_dirs, manifests, languages_by_ext
     )
+    project_structure = _collect_project_structure(
+        root, git_info, scanned_files, norm_output_dir
+    )
 
     return {
         "repo_root": str(root),
@@ -529,6 +582,7 @@ def scan_repository(repo_path: Path, output_dir: str = "docs/learning") -> dict[
         "manifests": manifests,
         "languages_by_ext": languages_by_ext,
         "framework_hints": framework_hints,
+        "project_structure": project_structure,
         "file_hashes": file_hashes,
     }
 

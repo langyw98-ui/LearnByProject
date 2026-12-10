@@ -310,3 +310,92 @@ def test_diff_supports_to_commit_and_schema_v2_lessons(tmp_path: Path):
     assert "home/extra.py" not in data["unmapped_changed_files"]
 
 
+def test_diff_reports_file_statuses_and_supports_historical_lesson_refresh(tmp_path: Path):
+    _init_git_repo(tmp_path)
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config/settings.py").write_text("DEBUG = False\n")
+    (tmp_path / "legacy.py").write_text("old = True\n")
+    (tmp_path / "old_util.py").write_text("def helper():\n    return 42\n")
+    _git(tmp_path, "add", ".")
+    _git(tmp_path, "commit", "-m", "lesson 1 init")
+    c1 = _git(tmp_path, "rev-parse", "HEAD")
+
+    # Lesson 2: Modify, Add, Delete, Rename
+    (tmp_path / "config/settings.py").write_text("DEBUG = True\n")
+    (tmp_path / "services").mkdir()
+    (tmp_path / "services/auth.py").write_text("def login(): pass\n")
+    (tmp_path / "legacy.py").unlink()
+    (tmp_path / "old_util.py").rename(tmp_path / "services/util.py")
+    _git(tmp_path, "add", "-A")
+    _git(tmp_path, "commit", "-m", "lesson 2 restructure")
+    c2 = _git(tmp_path, "rev-parse", "HEAD")
+
+    manifest = tmp_path / "docs/learning/.manifest.json"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(json.dumps({
+        "schema_version": 2,
+        "git_enabled": True,
+        "last_commit": c2,
+        "lessons": [
+            {
+                "id": "01-init",
+                "number": 1,
+                "title": "第 1 课：初始化",
+                "from_commit": None,
+                "to_commit": c1,
+                "source_files": ["config/settings.py"],
+            },
+            {
+                "id": "02-restructure",
+                "number": 2,
+                "title": "第 2 课：分层重构",
+                "from_commit": c1,
+                "to_commit": c2,
+                "source_files": ["services/auth.py"],
+            },
+        ],
+        "technologies": {},
+    }))
+
+    # 1. Refresh Lesson 1 (from_commit is None -> full committed tree at c1)
+    p1 = subprocess.run(
+        [sys.executable, str(SCRIPT), str(tmp_path), "--manifest", str(manifest), "--lesson", "01"],
+        check=True, capture_output=True, text=True,
+    )
+    d1 = json.loads(p1.stdout)
+    assert d1["status"] == "ok"
+    assert d1["lesson_id"] == "01-init"
+    assert d1["from_commit"] is None
+    assert d1["to_commit"] == c1
+    assert [item["path"] for item in d1["changed_files_status"]] == [
+        "config/settings.py",
+        "legacy.py",
+        "old_util.py",
+    ]
+    assert all(item["status"] == "A" for item in d1["changed_files_status"])
+
+    # 2. Refresh Lesson 2 (from_commit..to_commit -> A/M/D/R statuses)
+    p2 = subprocess.run(
+        [sys.executable, str(SCRIPT), str(tmp_path), "--manifest", str(manifest), "--lesson", "02-restructure"],
+        check=True, capture_output=True, text=True,
+    )
+    d2 = json.loads(p2.stdout)
+    assert d2["status"] == "ok"
+    assert d2["lesson_id"] == "02-restructure"
+    status_by_path = {item["path"]: item for item in d2["changed_files_status"]}
+    assert status_by_path["config/settings.py"]["status"] == "M"
+    assert status_by_path["services/auth.py"]["status"] == "A"
+    assert status_by_path["legacy.py"]["status"] == "D"
+    assert status_by_path["services/util.py"]["status"] == "R"
+    assert status_by_path["services/util.py"]["old_path"] == "old_util.py"
+
+    # 3. Missing lesson returns lesson_not_found
+    p3 = subprocess.run(
+        [sys.executable, str(SCRIPT), str(tmp_path), "--manifest", str(manifest), "--lesson", "99"],
+        check=True, capture_output=True, text=True,
+    )
+    d3 = json.loads(p3.stdout)
+    assert d3["status"] == "lesson_not_found"
+    assert d3["warning"]
+
+

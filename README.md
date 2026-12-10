@@ -7,7 +7,7 @@
 ## 核心特性
 
 - **项目目标驱动 + 选型原因（Why）优先**：每课围绕一个项目提交阶段展开，先讲清「本阶段要达成什么目标」「为什么选用这些技术/特性、解决什么痛点」，再跨技术串联整体实现脉络，最后深入新代码细节。
-- **本地 Markdown 自足 + 快照就地讲解**：一课的 README 依次讲目标、必需概念、端到端链路、关键取舍和快照阅读顺序；快照在关键代码围栏外解释其作用与参数。官方链接用于核验与延伸阅读，不作为理解本课的前提。
+- **本地 Markdown 自足 + 快照就地讲解**：一课的 README 依次讲目标、项目目录结构与本阶段文件变化、必需概念、端到端链路、关键取舍和快照阅读顺序；快照在关键代码围栏外解释其作用与参数。官方链接用于核验与延伸阅读，不作为理解本课的前提。
 - **一课一文件夹 + 只读源码快照**：每课独立存放在 `lessons/NN-<slug>/`，自带通过 `git show` 自动导出的 `.md` 封装源码快照（`snapshots/`）。讲解后用 `export_snapshots.py --verify` 比对全部代码围栏与目标 commit；再次导出不会覆盖已有讲解。
 - **增量演进 + 跨课去重**：默认按 `last_commit..HEAD`（可选 `--to <commit>`）生成下一课，通过 `.manifest.json` 追踪已讲技术与知识点，前课已讲基础不重复科普，只聚焦新技术、新特性与新代码。
 - **官方文档版本对齐 + 三层来源隔离**：严格区分【官方文档/推荐】、【本项目实际写法】与【AI 分析/建议】，优先通过 Context7 MCP 核验，不可用时自动降级并显式标注。
@@ -80,14 +80,15 @@ cp -r skills/project-technical-mentor <target-repo>/.agents/skills/project-techn
 - **快照校验**：先按目标 commit 导出原文件，再在代码围栏外补讲解；使用相同的 `--commit`、`--out`、`--files` 参数加 `--verify` 校验。原文件没有末尾换行或不是 UTF-8 时，脚本会明确跳过并报告原因。
 - **Context7 MCP（可选但推荐）**：在 Codex 或 Antigravity 中配置 Context7 MCP 后，Skill 会自动优先通过 Context7 检索与项目依赖版本对齐的官方文档，并在 `docs/learning/RESOURCES.md` 中记录版本号与文档 ID；未配置时自动降级为查阅官方 Web 文档或显式标注 `【未通过官方文档核验】`。
 
-## 四条核心命令用法示例
+## 五条核心命令用法示例
 
 | 命令 | 示例指令 | 说明 |
 |---|---|---|
-| `init` | `使用 project-technical-mentor 执行 init，为当前项目生成第 1 课教学文档` | 扫描 `HEAD` 代码与依赖，经两步确认后生成总导读、`RESOURCES.md`、第 1 课（含源码快照）与 `.manifest.json` |
-| `lesson`（别名 `next`） | `使用 project-technical-mentor 执行 lesson` 或 `lesson --to <commit>` | 默认对比 `last_commit..HEAD`，经两步确认后跳过已讲基础，针对新目标/新技术/新代码生成下一课与独立快照 |
+| `init` | `使用 project-technical-mentor 执行 init，为当前项目生成第 1 课教学文档` | 扫描 `HEAD` 代码、目录全景与依赖，经两步确认后生成总导读、`RESOURCES.md`、第 1 课（含源码快照）与 `.manifest.json` |
+| `lesson`（别名 `next`） | `使用 project-technical-mentor 执行 lesson` 或 `lesson --to <commit>` | 默认对比 `last_commit..HEAD`，经两步确认后跳过已讲基础，针对新目标、文件变化、新技术与新代码生成下一课与独立快照 |
 | `add` | `使用 project-technical-mentor 执行 add PostgreSQL 复合索引` 或 `add --lesson 01 Nginx 代理头` | 补漏遗漏技术或代码点，按 commit 区间自动归位（或显式指定课次）并按该课 commit 补采快照 |
 | `supplement` | `使用 project-technical-mentor 执行 supplement 为什么这里用 prefetch_related？` 或对话后执行 `supplement` | 结合源码快照与官方文档沉淀问答条目，自动定位对应课程（或全局 `README.md`）写入受保护区 |
+| `refresh` | `使用 project-technical-mentor 执行 refresh --all` 或 `refresh --lesson 01` | 基于 `.manifest.json` 记录的历史 commit 区间复算目录与文件变化，安全升级已有课程 `README.md` 模板结构，零破坏保留快照讲解与受保护区 |
 
 ## 仓库目录结构
 

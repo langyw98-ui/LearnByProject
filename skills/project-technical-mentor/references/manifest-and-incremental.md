@@ -4,10 +4,10 @@
 
 - **Repository scan (`init` / recovery)**:
   `python3 <skill_dir>/scripts/scan_repo.py <repo_path> [--output-dir docs/learning]`
-  Outputs JSON with: `repo_root`, `output_dir`, `git` (`enabled`, `head_commit`, `head_short`, `branch`, `dirty`, `dirty_files`), `manifests`, `languages_by_ext`, `framework_hints`, `file_hashes`.
-- **Incremental diff (`lesson`)**:
-  `python3 <skill_dir>/scripts/diff_manifest.py <repo_path> --manifest <path/to/.manifest.json> [--to <commit>]`
-  Outputs JSON with: `status` (`"ok" | "no_changes" | "commit_not_found"`), `mode` (`"git" | "fallback_hash"`), `from_commit`, `to_commit`, `dirty`, `dirty_files`, `commits`, `changed_manifests`, `changed_files_by_tech`, `changed_files_by_lesson`, `unmapped_changed_files`, `warning`.
+  Outputs JSON with: `repo_root`, `output_dir`, `git` (`enabled`, `head_commit`, `head_short`, `branch`, `dirty`, `dirty_files`), `manifests`, `languages_by_ext`, `framework_hints`, `project_structure` (`source`, `total_files`, `truncated`, `top_level_dirs`, `files`), `file_hashes`.
+- **Incremental diff (`lesson`) & historical lesson recomputation (`refresh`)**:
+  `python3 <skill_dir>/scripts/diff_manifest.py <repo_path> --manifest <path/to/.manifest.json> [--to <commit>] [--lesson <id_or_number>]`
+  Outputs JSON with: `status` (`"ok" | "no_changes" | "commit_not_found" | "lesson_not_found"`), `mode` (`"git" | "fallback_hash"`), `from_commit`, `to_commit`, `dirty`, `dirty_files`, `commits`, `changed_files_status` (`[{"path", "status": "A|M|D|R|C", "old_path"?}]`), `changed_manifests`, `changed_files_by_tech`, `changed_files_by_lesson`, `unmapped_changed_files`, `warning` (plus `lesson_id` and `lesson_number` when `--lesson` is provided).
 - **Read-only code snapshot export (`init`, `lesson`, `add`)**:
   `python3 <skill_dir>/scripts/export_snapshots.py <repo_path> --commit <sha_or_HEAD> --out <lesson_dir>/snapshots --files <file1> <file2> ...`
   Outputs JSON with: `mode`, `commit`, `short_commit`, `out_dir`, `exported` (`source`, `snapshot`, `lines`), `skipped` (`source`, `reason`).
@@ -126,6 +126,22 @@ Every lesson `README.md` and root `<output_dir>/README.md` reserves an immutable
   3. Offer recovery: re-run `scan_repo.py` at current `HEAD`, compare against existing `lessons` / `technologies`, propose a reconciliation checkpoint, preserve all protected blocks, and update `last_commit` to `HEAD`.
 - **Non-Git `fallback_hash` mode**:
   - `scan_repo.py` computes SHA-256 `file_hashes`; save them to `.manifest.json`.
-  - `diff_manifest.py` runs in `"mode": "fallback_hash"`, returns changed files and `commits: []`.
+  - `diff_manifest.py` runs in `"mode": "fallback_hash"`, returns `changed_files_status` (`A`/`M`/`D`) and `commits: []`.
   - `export_snapshots.py --non-git` extracts snapshots from the working tree with `(无 Git Commit 记录（工作区快照）)`.
   - Refresh `file_hashes` in `.manifest.json` after generating a lesson.
+
+## 6. Historical Lesson Upgrade & Backfill (`refresh`)
+
+When the skill's lesson template or teaching structure evolves (e.g., adding Section 2 「项目目录结构与本阶段文件变化」), existing generated lessons can be safely upgraded via `refresh` without breaking historical anchors:
+
+- **Scope selection**:
+  - `refresh --lesson <id_or_number>` upgrades a single lesson.
+  - `refresh --all` (or `refresh` after confirming scope) upgrades all lessons in `.manifest.json` in ascending lesson order.
+- **Deterministic historical facts**:
+  - Run `diff_manifest.py <repo_path> --manifest <output_dir>/.manifest.json --lesson <lesson_id>` for each target lesson.
+  - For Lesson 1 (`from_commit: null`), the script lists all committed files at `to_commit` via `git ls-tree` (`status: "A"`).
+  - For Lesson 2+ (`from_commit..to_commit`), the script computes `git diff --name-status -M <from_commit>..<to_commit>`.
+- **Immutability & zero-destruction guarantees**:
+  - **Preserve `USER_SUPPLEMENTS`**: Everything between `<!-- USER_SUPPLEMENTS_START -->` and `<!-- USER_SUPPLEMENTS_END -->` must remain verbatim.
+  - **Preserve existing snapshots**: Do **not** overwrite existing `snapshots/*.md` or their in-place explanations. Only run `export_snapshots.py --commit <lesson_to_commit> --verify` if verifying integrity or backfilling a missing snapshot.
+  - **Preserve progression state**: Do **not** alter `last_commit`, `lessons[].from_commit`, or `lessons[].to_commit` in `.manifest.json`; only update `last_synced_at` (and root `README.md` if its overview wording needs syncing, strictly preserving its `USER_SUPPLEMENTS` block).
