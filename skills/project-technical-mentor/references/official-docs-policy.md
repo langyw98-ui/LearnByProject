@@ -31,4 +31,12 @@ Never blend official guidance, project implementation, and AI commentary into on
 
 **Hard Red Line**: Never present a project's non-standard workaround, shortcut, or anti-pattern as an official best practice.
 
+### Anti-Rationalization & Defect Classification
+
+When the repository's code diverges from official recommendations or contains defects, classify it honestly instead of inventing a "design trade-off" to justify broken or sloppy code:
+
+1. **合理的工程取舍（Valid Trade-off）**：有明确上下文或阶段性约束支撑的权衡（例如 MVP 阶段刻意简化），在 `【AI 分析/建议】` 中说明前提与后续演进边界。
+2. **`【非最佳实践/可改进】`**：代码可以运行，但违背官方推荐、存在可维护性/性能隐患或不必要的反模式。必须对照 `【官方文档/推荐】` 指出差异、风险与更优写法。
+3. **`【潜在 Bug/安全风险】`**：存在逻辑错误、边界崩溃、安全漏洞、资源泄漏、并发竞态或配置失效。必须直接定性为问题，说明触发条件/危害与修复方向，**严禁**包装为“作者有意权衡”或强行圆场。
+
 Official links and `RESOURCES.md` are evidence and 延伸阅读. Explain the version-relevant mechanism needed to understand this lesson inside its local README or snapshot. If the repository does not establish why a particular parameter was chosen, label the explanation as teaching inference or pending verification rather than attributing intent to the author.

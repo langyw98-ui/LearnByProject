@@ -187,3 +187,24 @@ def test_project_structure_section_and_refresh_workflow():
     assert "## Workflow 5: `refresh`" in skill
     assert "`refresh`" in readme
     assert "[v2.3.0]" in changelog
+
+
+def test_anti_rationalization_and_defect_review_rules():
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    official = (SKILL_ROOT / "references/official-docs-policy.md").read_text(encoding="utf-8")
+    style = (SKILL_ROOT / "references/teaching-style.md").read_text(encoding="utf-8")
+    grounding = (SKILL_ROOT / "references/source-grounding-and-commits.md").read_text(encoding="utf-8")
+    guide = (SKILL_ROOT / "templates/lesson-guide.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    for text in (skill, official, grounding, guide):
+        assert "【潜在 Bug/安全风险】" in text
+        assert "【非最佳实践/可改进】" in text
+    assert "反强行合理化" in skill
+    assert "反强行合理化" in style
+    assert "反强行合理化" in readme
+    assert "[v2.4.0]" in changelog
+    for workflow in ("Workflow 1", "Workflow 2"):
+        section = skill.split("## " + workflow, 1)[1].split("## Workflow", 1)[0]
+        assert "非最佳实践" in section and "Bug" in section

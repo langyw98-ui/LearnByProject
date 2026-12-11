@@ -22,7 +22,7 @@ Because source files evolve across milestones, citing only live workspace paths 
     1. **核心语句与语法/框架机制**：非显而易见的语言特性、框架约定、CLI 或配置语法（例如 Compose 的 `${VAR:?...}` vs `${VAR:-0}`、Nginx 的 `location ^~`、Django `RunPython` 的 `apps.get_model()` 历史模型机制、手写 SQL 背后的多表继承结构）。
     2. **关键参数与取值原因**：重要标志位、超时、安全项或默认值为何这样配置，改掉会有什么影响（例如 `uv sync --frozen --no-dev --no-install-project`、`SECURE_HSTS_SECONDS`、`umask 077`）。
     3. **跨文件契约与上下游联动**：明确指出这几行代码与项目内哪份文件的哪处配置是一对契约（例如 `healthcheck.py` 构造 `Host` 与 `X-Forwarded-Proto` ↔ `settings.py` 的 `ALLOWED_HOSTS` 与 `SECURE_PROXY_SSL_HEADER` ↔ `nginx.conf` 的 `proxy_set_header`）。
-    4. **边界与易错点**：本仓库特化写法与官方常规写法的差异、容易被初学者误解的机制或尚未完成的边界。
+    4. **边界与易错点（含缺陷与反模式警示）**：本仓库特化写法与官方常规写法的差异、容易被初学者误解的机制或尚未完成的边界；若该代码段存在明显 Bug、安全风险或非最佳实践，必须显式标注 `【潜在 Bug/安全风险】` 或 `【非最佳实践/可改进】`，直接说明问题原因与正确写法思路，**严禁**为缺陷强行圆场。
   - **克制边界（不逐行翻译）**：不逐行解释普通 `import`、自解释变量赋值或纯样板代码。
   - **正反范例对照**：
     - ❌ **过浅（禁止）**：在 60 行 `settings.py` 顶部只写「前半部分校验环境变量，中间配置 app，末尾配置安全项」，下面贴一个 60 行未分段的代码块。
