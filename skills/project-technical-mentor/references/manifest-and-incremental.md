@@ -24,33 +24,33 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
   "output_dir": "docs/learning",
   "repo_root": ".",
   "git_enabled": true,
-  "last_commit": "42bfaf444a19258341e8148b6052220ada8cd3f6",
+  "last_commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
   "last_synced_at": "2026-12-08T12:30:00+08:00",
   "excluded_technologies": [],
   "lessons": [
     {
-      "id": "01-m0-skeleton-and-deployment",
+      "id": "01-project-skeleton-and-deployment",
       "number": 1,
-      "title": "第 1 课：M0 项目骨架与容器化部署",
-      "doc_path": "lessons/01-m0-skeleton-and-deployment/README.md",
-      "snapshot_dir": "lessons/01-m0-skeleton-and-deployment/snapshots",
+      "title": "第 1 课：项目骨架与容器化部署",
+      "doc_path": "lessons/01-project-skeleton-and-deployment/README.md",
+      "snapshot_dir": "lessons/01-project-skeleton-and-deployment/snapshots",
       "from_commit": null,
-      "to_commit": "42bfaf444a19258341e8148b6052220ada8cd3f6",
-      "goal": "搭建可容器化部署、可安全备份恢复、带 CI 门禁的 Wagtail 中文医疗网站骨架",
-      "new_technologies": ["postgresql-psycopg", "django", "wagtail"],
+      "to_commit": "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678",
+      "goal": "搭建可容器化部署、带基础安全配置与 CI 门禁的 Web 应用骨架",
+      "new_technologies": ["postgresql", "django", "docker"],
       "covered_topics": [
         {
           "id": "django-env-security-validation",
           "tech": "django",
-          "title": "多环境 Fail-Fast 安全校验与 HTTPS/HSTS 配置",
+          "title": "多环境配置校验与基础安全设置",
           "source_refs": ["config/settings.py"]
         }
       ],
-      "source_files": ["config/settings.py", "home/models.py", "Dockerfile", "compose.yaml"],
+      "source_files": ["config/settings.py", "app/models.py", "Dockerfile", "compose.yaml"],
       "snapshots": [
         {
           "source": "config/settings.py",
-          "snapshot": "lessons/01-m0-skeleton-and-deployment/snapshots/config/settings.py.md"
+          "snapshot": "lessons/01-project-skeleton-and-deployment/snapshots/config/settings.py.md"
         }
       ],
       "optimizations": [],
@@ -60,17 +60,17 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
   "technologies": {
     "django": {
       "display_name": "Django",
-      "version": "5.2.20",
+      "version": "5.2.x",
       "origin": "detected",
-      "introduced_in_lesson": "01-m0-skeleton-and-deployment",
+      "introduced_in_lesson": "01-project-skeleton-and-deployment",
       "covered_topics": [
         {
           "id": "django-env-security-validation",
-          "title": "多环境 Fail-Fast 安全校验与 HTTPS/HSTS 配置",
-          "lesson_id": "01-m0-skeleton-and-deployment",
+          "title": "多环境配置校验与基础安全设置",
+          "lesson_id": "01-project-skeleton-and-deployment",
           "source_refs": ["config/settings.py"],
-          "introduced_commit": "42bfaf4",
-          "last_updated_commit": "42bfaf4"
+          "introduced_commit": "a1b2c3d",
+          "last_updated_commit": "a1b2c3d"
         }
       ]
     }
