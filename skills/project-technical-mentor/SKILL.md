@@ -20,7 +20,7 @@ description: >
 | `lesson`（别名 `next`） | `lesson` / `lesson --to <commit>` | 「生成下一课」「同步最新提交生成新课程」 | 默认对比 `last_commit..HEAD`（可选 `--to <commit>`），跳过前课已讲基础，针对新目标/文件变化/新技术/新代码生成第 N 课及快照 | **两步确认** |
 | `add` | `add <主题>` / `add --lesson 01 <主题>` | 「给第 1 课补上 Nginx 配置」「把项目里的 HTMX 补进去」 | 核实源码与引入 commit，自动或按指定归位到对应课次（并按该课 `to_commit` 补采快照），登记 `origin: "user_added"` | **直接写入** |
 | `supplement` | `supplement <具体问题>` / `supplement --lesson 01 <问题>` / `supplement` | 「把刚才关于 select_related 的问答补充进文档」 | 结合源码与官方文档提炼问答条目，自动定位对应课程（或全局 `README.md`）写入受保护区并登记 `user_supplements` | **直接写入** |
-| `refresh` | `refresh --lesson 01` / `refresh --all` / `refresh` | 「用新模板升级已有课程」「给旧课补上目录结构讲解」 | 按 `.manifest.json` 记录的历史 `from_commit..to_commit` 复算目录/文件变化，安全升级已有课程 `README.md` 结构，严格保留快照与受保护区 | **确认后写入** |
+| `refresh` | `refresh --lesson 01` / `refresh --all` / `refresh --all --readme-only` | 「用最新 Skill 升级已有课程」「重塑旧课补齐扩展点与快照讲解」 | 对照最新 Skill 能力清单审计已有课程差距，按历史 `from_commit..to_commit` 重塑升级 `README.md` 与快照讲解层（允许破坏式结构重组，以最终教学效果为目标），严守历史锚点、源码 `--verify` 保真与受保护区 | **确认后写入** |
 
 ## Progressive Disclosure: When to Read References & Templates
 
@@ -31,7 +31,7 @@ description: >
 - **源码引用、只读快照规范、Commit 追溯与优化判定门槛**：读取 `references/source-grounding-and-commits.md`
 - **`.manifest.json` Schema v2、脚本契约、课程定位规则与用户沉淀保护**：读取 `references/manifest-and-incremental.md`
 - **生成/更新具体文档前按需加载对应模板**：
-  - 单课教学正文（目标 → 目录结构与文件变化 → 必需概念 → 端到端链路 → 关键设计取舍 → 快照阅读顺序）：`templates/lesson-guide.md`
+  - 单课教学正文（目标 → 目录结构与文件变化 → 必需概念 → 端到端链路 → 框架扩展点与触发机制 → 关键设计取舍 → 快照阅读顺序）：`templates/lesson-guide.md`
   - 项目总导读（课程目录 + 技术维度跳转索引）：`templates/readme-guide.md`
   - 官方文档版本与来源索引：`templates/resources-index.md`
   - Commit 优化演进笔记片段：`templates/optimization-note.md`
@@ -46,7 +46,8 @@ description: >
    - 清晰区分【官方文档/推荐】、【本项目实际写法】与【AI 分析/建议】；无法通过 Context7 或官方文档核验时标注 `【未通过官方文档核验】`，绝不编造链接或结论。
    - **反强行合理化（Anti-Rationalization）**：严禁为代码中的明确 Bug、安全漏洞、资源泄漏、逻辑错误或明显反模式编造“工程取舍/阶段性权衡”理由。发现问题时必须按严重度显式定性标注：`【潜在 Bug/安全风险】`（存在错误、漏洞、竞态、泄漏或配置失效）或 `【非最佳实践/可改进】`（可运行但违背官方推荐或可维护性差），给出危害与正确做法对照；仅在存在真实工程权衡时才作为设计取舍讲解。
 3. **Why 优先与项目整合视角**：每项新引入的技术或特性必须讲清「为了完成本阶段什么目标、解决了什么痛点、为什么选它」；必须以项目主线把本课多文件/多技术串联讲解，避免把同一工程任务切碎。
-   - **本地 Markdown 自足**：以第一次接触技术栈的读者为准，单靠本课 README 与快照即可读懂目标、必要概念、端到端链路、文件职责和关键参数。官方链接用于事实追溯与延伸阅读，不能代替本课解释；不把安装、复现、部署或考试任务混入以“读懂”为目标的课程。
+   - **本地 Markdown 自足**：以第一次接触技术栈的读者为准，单靠本课 README 与快照即可读懂目标、必要概念、端到端链路、框架扩展点与触发机制、文件职责和关键参数。官方链接用于事实追溯与延伸阅读，不能代替本课解释；不把安装、复现、部署或考试任务混入以“读懂”为目标的课程。
+   - **框架扩展点透明化（破除控制反转黑盒）**：凡涉及框架自动发现、配置驱动、基类属性/方法覆写、钩子/信号或中间件/模板覆写，必须在第 5 节「框架扩展点与触发机制」与快照讲解中显式区分「框架固定契约名」与「本项目自定义名」，写清「谁在何时调用/生效」以及「查阅同类扩展点的官方入口」。
 4. **独立课程文件夹 + 只读 `.md` 快照**：每课独立位于 `lessons/NN-<slug>/`，包含 `README.md` 与 `snapshots/`；快照用 `scripts/export_snapshots.py` 按目标 commit 提取为 `.md` 代码块封装，防止随项目演进看串，且避免被目标仓库的 `pytest`/`ruff`/`eslint`/`tsc` 等工具误扫。
    - **快照就地讲解（代码精读层）**：先导出保真的源码，再在代码围栏外按 `references/source-grounding-and-commits.md` 编写 `### 讲解 N｜<主题>`。**超过 25 行或含 2 个以上独立职责块的文件必须按逻辑块拆成多段代码围栏逐段精读**，禁止顶部只写 3 行概述后倾倒整份未分段代码；每段须讲清出现的四类必讲点（核心语法/机制、关键参数、跨文件契约、边界与易错点），且不伪装为原代码注释。按顺序拼接所有围栏内容必须与目标 commit 原文件完全一致，完成后运行 `--verify` 并执行快照讲解深度自检。
 5. **受保护区零破坏**：所有课程 `README.md` 与根 `README.md` 中 `<!-- USER_SUPPLEMENTS_START -->` 与 `<!-- USER_SUPPLEMENTS_END -->` 之间的内容在任何自动更新中必须原样保留。
@@ -147,22 +148,20 @@ description: >
 3. **追加写入受保护区**：将新条目追加到目标文档的 `<!-- USER_SUPPLEMENTS_START -->` 与 `<!-- USER_SUPPLEMENTS_END -->` 之间，绝不覆盖已有沉淀内容。
 4. **登记保护与反馈**：在 `.manifest.json` 对应课程的 `user_supplements`（或根级 `readme_supplements`）中登记（含 `id`、`type: "qa"`、`title`、`added_at`），最后告知用户写入了哪一课及条目摘要。
 
-## Workflow 5: `refresh`（已有课程模板升级与历史回填）
+## Workflow 5: `refresh`（按最新 Skill 能力升级并重塑已有课程）
 
-用于 Skill 模板或章节规范演进后（例如为已有课程补齐第 2 节「项目目录结构与本阶段文件变化」），在不破坏历史时间线、快照讲解和用户沉淀的前提下安全升级已有课程。
+用于 Skill 能力、模板结构或讲解规范演进后，将已有课程全面升级到最新教学标准。**以最终课程教学效果为唯一目标，允许破坏式结构重组、重写浅薄正文与重塑快照讲解层**，但严格守住「历史 Commit 锚点不变、快照源码逐字节保真、用户沉淀区零丢失」三条底线。
 
-1. **前置检查与历史复算**：
-   - 确认 `<output_dir>/.manifest.json` 存在；根据用户参数确定目标课范围：`--lesson <编号/id>` 升级单课，`--all` 升级全部已有课次；未指定范围时默认列出全部已有课次待确认。
-   - 对每门目标课运行 `scripts/diff_manifest.py <repo_path> --manifest <output_dir>/.manifest.json --lesson <lesson_id>`：
-     - 第 1 课（`from_commit: null`）获取 `to_commit` 时的完整已提交文件清单；
-     - 第 2 课及以后获取 `from_commit..to_commit` 精确的 `changed_files_status`（`A/M/D/R`）与 `commits`。
-   - 若返回 `status == "commit_not_found"`，向用户说明缺失的历史 commit 锚点并跳过该课（严禁以当前工作区文件冒充历史提交）。
-2. **确认 Checkpoint（确认后写入）**：向用户展示升级提案：
-   - 将升级的课次清单及各自的 `from_commit..to_commit` 历史锚点
-   - 每课拟增补/调整的章节摘要（如插入第 2 节、顺延后续章节编号、标注哪些课触发「文件组织方式与最佳实践」展开）
-   - 明确承诺保留全部 `snapshots/` 讲解与 `USER_SUPPLEMENTS` 受保护区
+1. **前置检查、历史复算与能力差距审计（Capability Gap Audit）**：
+   - 确认 `<output_dir>/.manifest.json` 存在；根据用户参数确定目标课范围：`--lesson <编号/id>` 升级单课，`--all` 升级全部已有课次；未指定范围时默认列出全部已有课次待确认。默认同步升级 `README.md`（含拆分专题文件）与 `snapshots/*.md` 讲解层；仅当用户显式指定 `--readme-only` 时跳过快照讲解升级。
+   - 对每门目标课运行 `scripts/diff_manifest.py <repo_path> --manifest <output_dir>/.manifest.json --lesson <lesson_id>` 复算历史提交事实（第 1 课取 `to_commit` 完整已提交文件树；第 2 课及以后取 `from_commit..to_commit` 的 `A/M/D/R` 变更）。若返回 `status == "commit_not_found"`，向用户说明缺失的历史 commit 锚点并跳过该课（严禁以当前 `HEAD` 冒充历史提交）。
+   - **能力差距审计**：对照当前最新 Skill 规范（`skill_version`），逐课检查 `template_version` 及现有文档内容，列出具体差距：例如缺失第 2 节目录变化、缺失第 5 节「框架扩展点与触发机制」、章节编号/拆分结构过时、正文存在强行合理化缺陷、快照未按 25 行门槛分段或缺少框架插槽归属讲解等。
+2. **确认 Checkpoint（确认后写入）**：向用户展示重塑升级提案：
+   - 将升级的课次清单、各自的 `from_commit..to_commit` 历史锚点与当前版本水位
+   - 每课的能力差距审计结果及拟执行的重塑动作（如重构章节、新增第 5 节扩展点表、重写/拆分正文、重分段并升级快照讲解、补采遗漏历史快照等）
+   - 明确承诺守住三条底线：严格锚定历史 commit、快照源码经 `--verify` 逐字节保真、原样保留并迁移全部 `USER_SUPPLEMENTS` 受保护区
    等待用户确认后再执行写入。
-3. **零破坏升级与核验**：
-   - 逐课更新目标 `lessons/<lesson_id>/README.md`：按最新 `templates/lesson-guide.md` 与 `references/teaching-style.md` 补齐缺失章节并顺延章节编号，保留原有正文核心内容，**严格原样保留** `<!-- USER_SUPPLEMENTS_START -->` ... `<!-- USER_SUPPLEMENTS_END -->`。
-   - **严禁覆盖或改写已有 `snapshots/*.md`**；若核验快照完整性，按该课 `to_commit` 运行 `export_snapshots.py --verify`。
-   - 不改动 `.manifest.json` 中的 `last_commit` 及各课 `from_commit`/`to_commit`；按需更新 `last_synced_at` 与根 `README.md` 的课程结构说明（严格保留受保护区），最后汇报每课变更摘要。
+3. **破坏式重塑写入、源码保真核验与水位同步**：
+   - **重塑课程正文**：按最新 `templates/lesson-guide.md` 与 `references/teaching-style.md` 全面升级每课 `README.md`（及必要时的专题拆分文件），允许调整章节顺序、补齐缺失章节、重写浅薄段落与显式标注缺陷；**严格原样保留并迁移** `<!-- USER_SUPPLEMENTS_START -->` ... `<!-- USER_SUPPLEMENTS_END -->`。
+   - **升级快照讲解层（默认开启，除非 `--readme-only`）**：按最新 `references/source-grounding-and-commits.md` 对已有 `snapshots/*.md` 重新分段并升级围栏外讲解（补齐框架插槽归属、四类必讲点与缺陷警示），必要时用该课历史 `to_commit` 补采遗漏核心快照；**严禁篡改任何源码围栏内容**，完成后必须以该课 `to_commit` 运行 `export_snapshots.py --verify` 验证全部快照源码逐字节无损。
+   - **更新版本水位与总导读**：不改动 `.manifest.json` 中的 `last_commit` 及各课 `from_commit`/`to_commit`；写入最新 `skill_version`、各课 `template_version` 与 `last_synced_at`，同步更新根 `README.md` 与 `RESOURCES.md`（严格保留受保护区），最后汇报每课重塑变更摘要与 `--verify` 结果。

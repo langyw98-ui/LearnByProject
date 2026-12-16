@@ -37,6 +37,7 @@ def test_lesson_guide_template_has_protection_markers_and_required_sections():
         "项目目录结构与本阶段文件变化",
         "必需概念",
         "端到端链路",
+        "框架扩展点与触发机制",
         "关键设计取舍",
         "快照阅读顺序",
         "本阶段演进与优化笔记",
@@ -128,6 +129,7 @@ def test_self_contained_lesson_docs_keep_the_reading_order_and_script_contract()
         "项目目录结构与本阶段文件变化",
         "必需概念",
         "端到端链路",
+        "框架扩展点与触发机制",
         "关键设计取舍",
         "快照阅读顺序",
     ]
@@ -208,3 +210,33 @@ def test_anti_rationalization_and_defect_review_rules():
     for workflow in ("Workflow 1", "Workflow 2"):
         section = skill.split("## " + workflow, 1)[1].split("## Workflow", 1)[0]
         assert "非最佳实践" in section and "Bug" in section
+
+
+def test_framework_extension_points_and_destructive_refresh_rules():
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    style = (SKILL_ROOT / "references/teaching-style.md").read_text(encoding="utf-8")
+    grounding = (SKILL_ROOT / "references/source-grounding-and-commits.md").read_text(encoding="utf-8")
+    manifest = (SKILL_ROOT / "references/manifest-and-incremental.md").read_text(encoding="utf-8")
+    guide = (SKILL_ROOT / "templates/lesson-guide.md").read_text(encoding="utf-8")
+    readme_guide = (SKILL_ROOT / "templates/readme-guide.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    # Framework extension points / IoC demystification rules
+    for text in (skill, style, guide, readme_guide, readme):
+        assert "框架扩展点与触发机制" in text
+    assert "框架固定契约名" in guide
+    assert "官方扩展点查阅入口" in guide
+    assert "控制反转" in style
+    assert "框架固定插槽" in grounding
+
+    # Capability-driven destructive refresh rules
+    refresh_section = skill.split("## Workflow 5: `refresh`", 1)[1]
+    assert "能力差距审计" in refresh_section
+    assert "破坏式" in refresh_section
+    assert "--readme-only" in refresh_section
+    assert "--verify" in refresh_section
+    assert "skill_version" in manifest
+    assert "template_version" in manifest
+    assert "Capability Gap Audit" in manifest
+    assert "[v2.5.0]" in changelog

@@ -21,6 +21,7 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
 ```json
 {
   "schema_version": 2,
+  "skill_version": "2.5.0",
   "output_dir": "docs/learning",
   "repo_root": ".",
   "git_enabled": true,
@@ -32,6 +33,7 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
       "id": "01-project-skeleton-and-deployment",
       "number": 1,
       "title": "第 1 课：项目骨架与容器化部署",
+      "template_version": "2.5.0",
       "doc_path": "lessons/01-project-skeleton-and-deployment/README.md",
       "snapshot_dir": "lessons/01-project-skeleton-and-deployment/snapshots",
       "from_commit": null,
@@ -80,6 +82,7 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
 ```
 
 ### Field Rules
+- **`skill_version` & `lessons[].template_version`**: Records the Skill version (e.g., `"2.5.0"`) under which the curriculum and each lesson were generated or last refreshed. Legacy manifests without these fields are automatically audited against the latest Skill rules during `refresh`.
 - **`excluded_technologies`**: Technologies the user crossed out during a checkpoint. Future `lesson` runs **must respect** this list and never re-propose excluded technologies unless the user explicitly runs `add`.
 - **`origin`**: `"detected"` for auto-discovered technologies; `"user_added"` when added via `add`. If a user adds a previously excluded technology, remove its slug from `excluded_technologies`.
 - **`source_files` & `source_refs`**: Use repo-relative POSIX paths (e.g., `config/settings.py`). `diff_manifest.py` matches both `technologies[].covered_topics[].source_refs` and `lessons[].source_files`.
@@ -130,18 +133,23 @@ Every lesson `README.md` and root `<output_dir>/README.md` reserves an immutable
   - `export_snapshots.py --non-git` extracts snapshots from the working tree with `(无 Git Commit 记录（工作区快照）)`.
   - Refresh `file_hashes` in `.manifest.json` after generating a lesson.
 
-## 6. Historical Lesson Upgrade & Backfill (`refresh`)
+## 6. Historical Lesson Upgrade & Destructive Refresh (`refresh`)
 
-When the skill's lesson template or teaching structure evolves (e.g., adding Section 2 「项目目录结构与本阶段文件变化」), existing generated lessons can be safely upgraded via `refresh` without breaking historical anchors:
+When the skill's capabilities, lesson template, or explanation standards evolve (e.g., adding Section 2 「项目目录结构与本阶段文件变化」, Section 5 「框架扩展点与触发机制」, anti-rationalization defect callouts, or deeper snapshot explanations), existing generated lessons can be upgraded via `refresh`. **`refresh` prioritizes final teaching quality and explicitly allows destructive restructuring and rewriting of lesson prose and snapshot explanation layers**, rather than limiting itself to minimal patches.
 
-- **Scope selection**:
+- **Scope & mode selection**:
   - `refresh --lesson <id_or_number>` upgrades a single lesson.
   - `refresh --all` (or `refresh` after confirming scope) upgrades all lessons in `.manifest.json` in ascending lesson order.
+  - **Default mode (full quality upgrade)**: Upgrades both `README.md` (plus any split topic subfiles) **and** the explanation layer outside code fences in `snapshots/*.md` (re-segmenting, adding framework-slot attribution, defect callouts, etc., and optionally backfilling missing key snapshots at `to_commit`).
+  - **Optional `--readme-only`**: Restricts the upgrade to `README.md` (and topic subfiles) without touching existing `snapshots/*.md`.
+- **Capability Gap Audit**:
+  - Compare each target lesson's `template_version` (if missing, treat as legacy) and actual file contents against the latest Skill standards (current `skill_version`), listing concrete gaps (e.g., missing directory-structure section, missing Section 5 「框架扩展点与触发机制」, shallow or unsegmented snapshots, rationalized defects, outdated section numbering) in the confirmation Checkpoint.
 - **Deterministic historical facts**:
   - Run `diff_manifest.py <repo_path> --manifest <output_dir>/.manifest.json --lesson <lesson_id>` for each target lesson.
   - For Lesson 1 (`from_commit: null`), the script lists all committed files at `to_commit` via `git ls-tree` (`status: "A"`).
   - For Lesson 2+ (`from_commit..to_commit`), the script computes `git diff --name-status -M <from_commit>..<to_commit>`.
-- **Immutability & zero-destruction guarantees**:
-  - **Preserve `USER_SUPPLEMENTS`**: Everything between `<!-- USER_SUPPLEMENTS_START -->` and `<!-- USER_SUPPLEMENTS_END -->` must remain verbatim.
-  - **Preserve existing snapshots**: Do **not** overwrite existing `snapshots/*.md` or their in-place explanations. Only run `export_snapshots.py --commit <lesson_to_commit> --verify` if verifying integrity or backfilling a missing snapshot.
-  - **Preserve progression state**: Do **not** alter `last_commit`, `lessons[].from_commit`, or `lessons[].to_commit` in `.manifest.json`; only update `last_synced_at` (and root `README.md` if its overview wording needs syncing, strictly preserving its `USER_SUPPLEMENTS` block).
+- **Three hard invariants (everything else may be destructively restructured for better pedagogy)**:
+  1. **Historical commit anchors remain intact**: Strictly read source code and export/verify snapshots from each lesson's recorded `from_commit..to_commit`; never contaminate an old lesson with current `HEAD` code, and never alter `last_commit`, `lessons[].from_commit`, or `lessons[].to_commit` in `.manifest.json`.
+  2. **Byte-exact snapshot source fidelity**: You may re-segment code fences and rewrite all explanation prose outside fences in `snapshots/*.md`, or add missing key snapshots at `to_commit`, **but** the ordered concatenation of all code fences in every snapshot must match `to_commit` byte-for-byte. Always run `export_snapshots.py --commit <lesson_to_commit> --verify` after upgrading snapshots.
+  3. **Preserve `USER_SUPPLEMENTS`**: Everything between `<!-- USER_SUPPLEMENTS_START -->` and `<!-- USER_SUPPLEMENTS_END -->` must be preserved verbatim and migrated into the upgraded lesson's protected block.
+- **Version watermark sync**: Update `skill_version`, each refreshed lesson's `template_version`, `last_synced_at`, and root `README.md` (preserving its `USER_SUPPLEMENTS` block) after verification passes.

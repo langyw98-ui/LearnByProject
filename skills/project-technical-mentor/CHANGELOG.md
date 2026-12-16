@@ -4,6 +4,24 @@
 
 ---
 
+## [v2.5.0] - 2026-12-16 — 框架扩展点与触发机制独立章节、快照插槽归属标注与破坏式 `refresh` 升级
+
+### 设计动机
+- 初学者阅读基于框架（如 Django/Wagtail、FastAPI、Spring Boot、Next.js 等）的项目代码时，核心痛点往往是控制反转（IoC）带来的“黑盒感”：不清楚为什么在特定函数、类属性或约定文件中做配置就会生效，也不知道框架留出了哪些扩展插槽、何时触发、去哪查阅同类扩展点。
+- `v2.3.0` 引入的 `refresh` 限制为非破坏式补丁且禁止改动已有快照讲解层，当 Skill 模板或讲解规范发生较大演进时，无法把旧课彻底重塑到最新教学质量标准，也缺少版本水位与能力差距审计机制。
+
+### 核心变更
+- **新增独立第 5 节「框架扩展点与触发机制」（`templates/lesson-guide.md`、`references/teaching-style.md`、`SKILL.md`）**：
+  - 按需触发（纯运维/无框架扩展点变动时一句话略过），通过 5 列结构表按 5 类通用插槽（总控配置、约定文件扫描、基类属性/生命周期方法覆写、钩子与信号、请求管道/模板覆写）系统拆解「框架固定契约名 vs 本项目自定义名」「谁在何时调用/生效」「本项目落点与作用」与「官方扩展点查阅入口」。
+  - 原第 5–8 节顺延为第 6–9 节，同步更新 `templates/readme-guide.md` 与 `README.md`。
+- **快照精读层强化插槽归属标注（`references/source-grounding-and-commits.md`）**：
+  - 升级四类必讲点第 1 项，要求凡涉及框架覆写方法、约定类属性、钩子/信号或中间件的代码段，必须显式标明「框架固定插槽（由 `<框架>` 在 `<时机>` 自动触发）」与「本项目自定义函数（由 `<调用方>` 显式调用）」。
+- **升级 Workflow 5：`refresh` 为能力驱动的破坏式重塑机制（`SKILL.md`、`references/manifest-and-incremental.md`）**：
+  - 在 `.manifest.json` 中引入 `skill_version` 与各课 `template_version`；`refresh` 执行前先做**能力差距审计（Capability Gap Audit）**，对照最新 Skill 规范逐课列出缺失能力。
+  - 以最终课程教学效果为唯一目标，允许破坏式章节重组、正文重写与默认同步升级 `snapshots/*.md` 围栏外讲解层（可选 `--readme-only` 跳过快照）；严格守住三条底线：① 历史 `from_commit..to_commit` 锚点不变；② 快照源码围栏经 `export_snapshots.py --verify` 逐字节保真；③ `USER_SUPPLEMENTS` 受保护区原样保留并迁移。
+
+---
+
 ## [v2.4.0] - 2026-12-11 — 反强行合理化、代码缺陷定性标注与 Checkpoint 风险前置提示
 
 ### 设计动机

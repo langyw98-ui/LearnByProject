@@ -7,7 +7,7 @@
 ## 核心特性
 
 - **项目目标驱动 + 选型原因（Why）优先**：每课围绕一个项目提交阶段展开，先讲清「本阶段要达成什么目标」「为什么选用这些技术/特性、解决什么痛点」，再跨技术串联整体实现脉络，最后深入新代码细节。
-- **本地 Markdown 自足 + 快照就地讲解**：一课的 README 依次讲目标、项目目录结构与本阶段文件变化、必需概念、端到端链路、关键取舍和快照阅读顺序；快照在关键代码围栏外解释其作用与参数。官方链接用于核验与延伸阅读，不作为理解本课的前提。
+- **本地 Markdown 自足 + 框架扩展点透明化 + 快照就地讲解**：一课的 README 依次讲目标、项目目录结构与本阶段文件变化、必需概念、端到端链路、框架扩展点与触发机制、关键取舍和快照阅读顺序；快照在关键代码围栏外解释其作用、框架固定插槽归属与参数。官方链接用于核验与延伸阅读，不作为理解本课的前提。
 - **一课一文件夹 + 只读源码快照**：每课独立存放在 `lessons/NN-<slug>/`，自带通过 `git show` 自动导出的 `.md` 封装源码快照（`snapshots/`）。讲解后用 `export_snapshots.py --verify` 比对全部代码围栏与目标 commit；再次导出不会覆盖已有讲解。
 - **增量演进 + 跨课去重**：默认按 `last_commit..HEAD`（可选 `--to <commit>`）生成下一课，通过 `.manifest.json` 追踪已讲技术与知识点，前课已讲基础不重复科普，只聚焦新技术、新特性与新代码。
 - **官方文档版本对齐 + 三层来源隔离与反强行合理化**：严格区分【官方文档/推荐】、【本项目实际写法】与【AI 分析/建议】，优先通过 Context7 MCP 核验，不可用时自动降级并显式标注；发现明显 Bug、安全隐患或非最佳实践时在 Checkpoint 前置提示，并在文档中显式标注 `【潜在 Bug/安全风险】` 或 `【非最佳实践/可改进】`，绝不强行洗白。
@@ -88,7 +88,7 @@ cp -r skills/project-technical-mentor <target-repo>/.agents/skills/project-techn
 | `lesson`（别名 `next`） | `使用 project-technical-mentor 执行 lesson` 或 `lesson --to <commit>` | 默认对比 `last_commit..HEAD`，经两步确认后跳过已讲基础，针对新目标、文件变化、新技术与新代码生成下一课与独立快照 |
 | `add` | `使用 project-technical-mentor 执行 add PostgreSQL 复合索引` 或 `add --lesson 01 Nginx 代理头` | 补漏遗漏技术或代码点，按 commit 区间自动归位（或显式指定课次）并按该课 commit 补采快照 |
 | `supplement` | `使用 project-technical-mentor 执行 supplement 为什么这里用 prefetch_related？` 或对话后执行 `supplement` | 结合源码快照与官方文档沉淀问答条目，自动定位对应课程（或全局 `README.md`）写入受保护区 |
-| `refresh` | `使用 project-technical-mentor 执行 refresh --all` 或 `refresh --lesson 01` | 基于 `.manifest.json` 记录的历史 commit 区间复算目录与文件变化，安全升级已有课程 `README.md` 模板结构，零破坏保留快照讲解与受保护区 |
+| `refresh` | `使用 project-technical-mentor 执行 refresh --all` 或 `refresh --lesson 01`（可选 `--readme-only`） | 对照最新 Skill 能力清单审计已有课程差距，按历史 commit 区间重塑升级 `README.md` 与快照讲解层（允许破坏式结构重组，以最终课程效果为目标），严守历史锚点、源码 `--verify` 保真与受保护区 |
 
 ## 仓库目录结构
 
