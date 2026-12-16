@@ -4,7 +4,7 @@
 
 - **Default language**: Write explanatory prose in concise **Chinese**, while keeping code identifiers, configuration keys, CLI commands, and standard technical terms in their original **English** (e.g., ORM, Middleware, QuerySet, `select_related`, `compose.yaml`).
 - **Override**: Switch prose to English if the user explicitly requests English or the target repository's documentation standard requires English.
-- **Tone**: Clear, direct, mentor-style technical writing. Prefer short paragraphs, bullet points, Mermaid flowcharts, and comparison tables over walls of text.
+- **Tone**: Clear, direct, mentor-style technical writing. Prefer short paragraphs, bullet points, Mermaid flowcharts, and compact comparison tables over walls of text. **表格防超宽规则**：任何 Markdown 表格控制在 **4 列以内**且单元格保持简短；超过 4 个维度或含长段说明/代码签名的内容，必须改用「分组小节 + 嵌套卡片列表」，避免在 Typora、GitHub 等窄屏阅读器中挤压变形。
 
 ## 2. Project-Driven Narrative & "Why" First
 
@@ -53,9 +53,10 @@ Every lesson must read like a cohesive engineering class rather than a disconnec
    - **基类属性与生命周期方法覆写**：继承框架基类后，框架主流程在固定节点读取的类属性或调用的方法（如 `base_form_class`、`clean()`、`get_context()`、`dispatch()`）。
    - **事件钩子与信号（Hooks / Signals / Listeners）**：通过装饰器或注册函数挂接到框架生命周期事件上的回调。
    - **请求管道与模板/资源覆写**：按优先级顺序执行的中间件、路由表、或利用查找顺序覆写上游第三方包的模板与资源。
-2. **必须写清三件事**：
-   - **固定契约 vs 自定名称**：明确指出哪个标识符是框架写死的“插槽名”（改名即失效），哪个是本项目自取的函数/类名。
-   - **谁在何时调用**：标明触发主体与精确时机（启动期 / 构建期 / 收到请求时 / 表单校验前 / 落库发布后 / 模板渲染前）。
+2. **反打包、防超宽排版与必讲四要素**：
+   - **禁止打包堆砌与超宽表格**：严禁把多个不同职责的配置键、类属性或钩子打包塞进同一行只报名字，也禁止使用 5 列以上的超宽表格；必须按插槽类型分 `### 5.x` 小组，以**紧凑卡片列表**按**单个槽位**（或强配对的一对，如 `parent_page_types`/`subpage_types`）逐一展开。
+   - **槽位含义与接口契约（核心）**：对每个槽位必须讲清两件事——① 它本身控制框架的哪一块行为/功能；② 框架与开发者之间的接口协议（配置项期待什么类型/结构，方法或钩子被调用时框架传入什么参数、期待返回什么值或是否要求原地修改）。
+   - **固定契约 vs 自定名称 + 触发时机**：明确区分框架写死的“插槽名”（改名即失效）与本项目自取的类/函数名，并标明精确生效时机（启动期 / 构建期 / 收到请求时 / 表单校验前 / 落库发布后 / 模板渲染前）。
    - **官方查阅入口**：给出对应版本的官方文档扩展点目录链接，让读者知道“以后想改同类行为，应该去哪查框架还留了哪些口子”。
 3. **按需触发与跨课去重**：仅本阶段新增或改动了框架扩展点时展开本表；若本课纯属运维脚本或无应用框架扩展点变动，一句话注明并跳过。前课已讲过的扩展机制不重复科普原理，只登记本课新用到的具体插槽。
 

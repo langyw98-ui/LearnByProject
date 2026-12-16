@@ -240,3 +240,9 @@ def test_framework_extension_points_and_destructive_refresh_rules():
     assert "template_version" in manifest
     assert "Capability Gap Audit" in manifest
     assert "[v2.5.0]" in changelog
+    assert "[v2.6.0]" in changelog
+    # v2.6.0 per-slot anti-bundling, contract semantics & table-width rules
+    assert "反打包" in guide and "槽位含义、功能与接口契约" in guide and "紧凑卡片列表" in guide
+    assert "禁止打包堆砌" in style and "接口契约" in style and "表格防超宽规则" in style
+    assert "按单个槽位展开" in skill
+    assert "不得只罗列槽位名字" in grounding
