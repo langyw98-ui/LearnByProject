@@ -4,6 +4,35 @@
 
 ---
 
+## [v2.8.0] - 2026-12-18 — 快照顶部模块总览与段内类/模块就地讲解
+
+### 设计动机
+- `v2.7.0` 虽在 `README.md` 第 3 节补齐了顶层首次登场实体的三要素讲解，但实测抽查 `snapshots/*.md` 发现三个阅读痛点：① 快照顶部直接进入 `### 讲解 1`，缺少模块整体定位与类/函数清单；② 代码段中具体出现的细分外部基类、组件、校验器与工具类（如 `TitleColumn`、`BaseButton`、`URLValidator`、`DecimalField`、`ClassVar`、`Orderable` 等）仍缺少就地说明；③ 自定义类的职责定位与抽象动机（为什么拆出这个类）不够突出。
+
+### 核心变更
+- **快照顶部新增 `## 模块定位与核心组成`（`references/source-grounding-and-commits.md`、`SKILL.md`）**：
+  - 要求每份源码快照在 `### 讲解 1` 前用 2~4 句话交代本文件在项目中的整体职责、独立成模块的原因以及核心类/函数/配置段清单。
+- **快照段内新增「涉及的类/模块」就地讲解（`references/source-grounding-and-commits.md`、`SKILL.md`）**：
+  - 严禁篡改代码块内源码（保持 `--verify` 逐字节保真），在围栏外每段 `### 讲解 N` 就地说明该段首次出现的外部基类/组件/工具类是什么、基本功能及为何在此使用，并点明自定义类的职责与抽象动机。
+- **版本水位升级（`references/manifest-and-incremental.md`）**：`skill_version` 与 `template_version` 升级至 `"2.8.0"`，并将快照模块总览与类/模块就地讲解纳入 `refresh` 审计项。
+
+---
+
+## [v2.7.0] - 2026-12-18 — 首次登场实体三要素讲解（基本功能 / 使用场景 / 基本用法）
+
+### 设计动机
+- `v2.6.0` 实测复盘发现：课程虽然在框架扩展点（第 5 节）与项目设计取舍（第 6 节）上非常扎实，但对**第一次登场的外部库、核心基类、组件、模块或 CLI 工具**（如 `Wagtail`、`Gunicorn`、`StreamField`/`StructBlock`、`Snippet`、`Pydantic`、`Stimulus`、`DeepEval`、`Playwright` 等），往往默认读者已经认识它们而直接跳进项目的高级配置或边界修补，缺少“它是什么 → 何时用 → 最基本怎么用”的入门铺垫。
+
+### 核心变更
+- **升级第 3 节为「首次登场实体与前置概念」（`templates/lesson-guide.md`、`references/teaching-style.md`、`SKILL.md`、`templates/readme-guide.md`）**：
+  - 确立「首次登场必讲规则」：凡本课**首次实际使用**的外部框架/库、核心组件/基类、关键模块或基础设施/CLI 工具，必须以紧凑卡片列表逐一讲清三要素——**基本功能（是什么）**、**使用场景（何时用、为何引入）**、**基本使用方法（最小入门用法/工作流 + 项目落点）**。
+  - 明确颗粒度与反注水边界：前课已讲实体严格去重（仅当新课首次用到新子组件/新基类时补充）；不展开基础语言语法；明确第 3 节（入门扫盲）↔ 第 5 节（框架 IoC 插槽）↔ 第 6 节（项目架构取舍）的三层分工。
+- **快照精读层同步补齐首次登场辅助实体说明（`references/source-grounding-and-commits.md`）**：
+  - 要求对代码段中首次出现、未在第 3 节展开的辅助类/库函数（如 `BeautifulSoup`、`lru_cache`、`PasswordInput(render_value=False)`）用 1–2 句话就地交代其基本功能与用法。
+- **版本水位与 `refresh` 审计项升级（`references/manifest-and-incremental.md`、`SKILL.md`）**：`skill_version` 与 `template_version` 升级至 `"2.7.0"`，`refresh` 能力差距审计新增第 3 节首次登场实体覆盖度检查。
+
+---
+
 ## [v2.6.0] - 2026-12-16 — 框架槽位逐个拆解（反打包规则）与接口契约解释强化
 
 ### 设计动机

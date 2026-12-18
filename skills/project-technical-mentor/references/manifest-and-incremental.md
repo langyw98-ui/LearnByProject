@@ -21,7 +21,7 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
 ```json
 {
   "schema_version": 2,
-  "skill_version": "2.6.0",
+  "skill_version": "2.8.0",
   "output_dir": "docs/learning",
   "repo_root": ".",
   "git_enabled": true,
@@ -33,7 +33,7 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
       "id": "01-project-skeleton-and-deployment",
       "number": 1,
       "title": "第 1 课：项目骨架与容器化部署",
-      "template_version": "2.6.0",
+      "template_version": "2.8.0",
       "doc_path": "lessons/01-project-skeleton-and-deployment/README.md",
       "snapshot_dir": "lessons/01-project-skeleton-and-deployment/snapshots",
       "from_commit": null,
@@ -82,7 +82,7 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
 ```
 
 ### Field Rules
-- **`skill_version` & `lessons[].template_version`**: Records the Skill version (e.g., `"2.6.0"`) under which the curriculum and each lesson were generated or last refreshed. Legacy manifests without these fields are automatically audited against the latest Skill rules during `refresh`.
+- **`skill_version` & `lessons[].template_version`**: Records the Skill version (e.g., `"2.8.0"`) under which the curriculum and each lesson were generated or last refreshed. Legacy manifests without these fields are automatically audited against the latest Skill rules during `refresh`.
 - **`excluded_technologies`**: Technologies the user crossed out during a checkpoint. Future `lesson` runs **must respect** this list and never re-propose excluded technologies unless the user explicitly runs `add`.
 - **`origin`**: `"detected"` for auto-discovered technologies; `"user_added"` when added via `add`. If a user adds a previously excluded technology, remove its slug from `excluded_technologies`.
 - **`source_files` & `source_refs`**: Use repo-relative POSIX paths (e.g., `config/settings.py`). `diff_manifest.py` matches both `technologies[].covered_topics[].source_refs` and `lessons[].source_files`.
@@ -143,7 +143,7 @@ When the skill's capabilities, lesson template, or explanation standards evolve 
   - **Default mode (full quality upgrade)**: Upgrades both `README.md` (plus any split topic subfiles) **and** the explanation layer outside code fences in `snapshots/*.md` (re-segmenting, adding framework-slot attribution, defect callouts, etc., and optionally backfilling missing key snapshots at `to_commit`).
   - **Optional `--readme-only`**: Restricts the upgrade to `README.md` (and topic subfiles) without touching existing `snapshots/*.md`.
 - **Capability Gap Audit**:
-  - Compare each target lesson's `template_version` (if missing, treat as legacy) and actual file contents against the latest Skill standards (current `skill_version`), listing concrete gaps (e.g., missing directory-structure section, missing Section 5 「框架扩展点与触发机制」, shallow or unsegmented snapshots, rationalized defects, outdated section numbering) in the confirmation Checkpoint.
+  - Compare each target lesson's `template_version` (if missing, treat as legacy) and actual file contents against the latest Skill standards (current `skill_version`), listing concrete gaps (e.g., missing directory-structure section, Section 3 missing first-appearance entity introductions covering basic function / usage scenarios / minimal usage, missing Section 5 「框架扩展点与触发机制」, snapshots missing top-level `## 模块定位与核心组成` or per-segment class/module explanations, shallow or unsegmented snapshots, rationalized defects, outdated section numbering) in the confirmation Checkpoint.
 - **Deterministic historical facts**:
   - Run `diff_manifest.py <repo_path> --manifest <output_dir>/.manifest.json --lesson <lesson_id>` for each target lesson.
   - For Lesson 1 (`from_commit: null`), the script lists all committed files at `to_commit` via `git ls-tree` (`status: "A"`).
