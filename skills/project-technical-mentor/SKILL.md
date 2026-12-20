@@ -51,8 +51,13 @@ description: >
    - **框架扩展点透明化（破除控制反转黑盒）**：凡涉及框架自动发现、配置驱动、基类属性/方法覆写、钩子/信号或中间件/模板覆写，必须在第 5 节「框架扩展点与触发机制」与快照讲解中**按单个槽位展开（严禁打包只报名字）**，逐个写清「框架固定契约名 vs 本项目自定义名」「槽位含义、功能与接口契约（填什么 / 传什么 / 返回或修改什么）」「精确触发时机」以及「查阅同类扩展点的官方入口」。
 4. **独立课程文件夹 + 只读 `.md` 快照**：每课独立位于 `lessons/NN-<slug>/`，包含 `README.md` 与 `snapshots/`；快照用 `scripts/export_snapshots.py` 按目标 commit 提取为 `.md` 代码块封装，防止随项目演进看串，且避免被目标仓库的 `pytest`/`ruff`/`eslint`/`tsc` 等工具误扫。
    - **快照就地讲解（代码精读层）**：先导出保真的源码，再在代码围栏外按 `references/source-grounding-and-commits.md` 编写：顶部须先写 `## 模块定位与核心组成`（说明本文件整体职责、拆成独立模块的原因与核心类/函数清单），再按逻辑块编写 `### 讲解 N｜<主题>`。**超过 25 行或含 2 个以上独立职责块的文件必须按逻辑块拆成多段代码围栏逐段精读**，禁止顶部只写 3 行概述后倾倒整份未分段代码；每段须讲清出现的四类必讲点（含「涉及的类/模块」就地说明外部基类/工具类用途与自定义类抽象动机、核心语法与框架插槽归属、关键参数、跨文件契约、边界与易错点），且不伪装为原代码注释。按顺序拼接所有围栏内容必须与目标 commit 原文件完全一致，完成后运行 `--verify` 并执行快照讲解深度自检。
-5. **受保护区零破坏**：所有课程 `README.md` 与根 `README.md` 中 `<!-- USER_SUPPLEMENTS_START -->` 与 `<!-- USER_SUPPLEMENTS_END -->` 之间的内容在任何自动更新中必须原样保留。
-6. **反注水与跨课去重**：前序课程已讲过的技术基础不在新课重复科普（仅一句话回顾并链接前课）；不写项目未用到的特性，不生成练习题/测验/独立可运行示例工程/进度追踪表，不把普通业务增删或文案修改强行写成优化演进笔记。
+5. **实机部署/构建/运维全覆盖与分级讲解（Build-Deploy-Ops Scope & Tiered Coverage）**：
+   - **准入红线**：面向学习本项目开发技术与实机交付的读者，课程覆盖范围限定为**实机部署、镜像/依赖构建与线上运维会用到的文件**（应用源码、模板、静态 JS/CSS、运行时 Prompt、国际化词条、自定义数据迁移、构建配置与依赖锁文件如 `uv.lock`、容器编排、部署/运维脚本与实机运维手册）。
+   - **默认排除**：测试/离线评测/拟人 E2E（`tests/`、`e2e/`、`evals/`、`pytest.ini`）、CI 与 IDE/仓库元数据（`.github/`、`.vscode/`、`.gitignore`）、开发过程与规划文档（`docs/superpowers/`、`docs/original_doc/`、`docs/baseline/`、`docs/development/`、`AGENTS.md`、`README.md`、`docs/learning/`）、二进制资源、空 `__init__.py`、极简样板及纯自动生成的常规 schema 迁移，默认不讲解、不导快照（Checkpoint 一次性列出排除汇总，用户需要时可手动放行或用 `add` 补入）。
+   - **两级全覆盖（严禁静默遗漏或通配符隐藏）**：准入范围内的所有新增（`[A]`）与实质改动（`[M]`）文件须全部归入 **Tier 1（核心主线：正文剖析 + 独立分段快照精读）** 或 **Tier 2（支撑代码/模板/构建锁文件/运维手册：正文专设小节逐个精确点名做 2~5 句要点讲解，不强求快照，禁止用 `*.js`/`*.html` 通配符折叠）**。
+   - **自动化覆检门禁**：每次写入或升级课程后，除 `export_snapshots.py --verify` 外，必须运行 `scripts/verify_lesson.py` 校验 Tier 1/Tier 2 覆盖度与相对路径零断链。
+6. **受保护区零破坏**：所有课程 `README.md` 与根 `README.md` 中 `<!-- USER_SUPPLEMENTS_START -->` 与 `<!-- USER_SUPPLEMENTS_END -->` 之间的内容在任何自动更新中必须原样保留。
+7. **反注水与跨课去重**：前序课程已讲过的技术基础不在新课重复科普（仅一句话回顾并链接前课）；`[M]` 修改文件聚焦本阶段实质增量逻辑；不写项目未用到的特性，不生成练习题/测验/独立可运行示例工程/进度追踪表，不把普通业务增删或文案修改强行写成优化演进笔记。
 
 ## Script Invocation & Fallback
 
@@ -73,6 +78,9 @@ description: >
 - **只读源码快照导出（`init`、`lesson`、`add`）**：
   - `python3 <skill_dir>/scripts/export_snapshots.py <repo_path> --commit <sha_or_HEAD> --out <output_dir>/lessons/<lesson_id>/snapshots --files <file1> <file2> ...`
   - 完成快照讲解后以同样参数追加 `--verify`；已存在且源码一致的快照不会被导出器覆盖，源码不一致则报错。
+- **覆盖度与相对路径断链校验（`init`、`lesson`、`add`、`refresh` 必跑）**：
+  - `python3 <skill_dir>/scripts/verify_lesson.py <output_dir>/lessons/<lesson_id> --manifest <output_dir>/.manifest.json --lesson <lesson_id>`（或显式传 `--tier1 ... --tier2 ...`）
+  - 核验全部 Tier 1 文件已导出含模块总览与分段讲解的快照、全部 Tier 2 文件已在正文被精确路径点名，且本课 `.md` 无相对路径断链。
 - **无 `python3` 优雅降级**：若宿主环境无 `python3`，直接检查生态清单文件并运行 `git status --porcelain`、`git rev-parse HEAD`、`git log --oneline <last_commit>..HEAD`、`git diff --name-only <last_commit>..HEAD`、`git show <commit>:<path>` 完成等价分析与快照提取。
 
 ---
@@ -86,17 +94,17 @@ description: >
 3. **两步确认 Checkpoint（必须等待用户确认）**：向用户展示第 1 课教学提案：
    - 拟定的第 1 课主题、目录名（如 `01-project-skeleton-and-deployment`）与阶段目标
    - 识别出的项目顶层目录结构概况、实际已用技术栈、版本及拟覆盖的核心知识点
-   - 拟导出到 `snapshots/` 的核心源码文件列表
+   - **实机部署/构建/运维文件分级清单（基于 `scan_repo.py` 的 `file_classification`）**：明确列出 **Tier 1（导快照精读）**、**Tier 2（正文逐文件要点讲解，含 `uv.lock` 等构建锁文件与轻量模板/运维文件）**，以及**已排除的非部署文件汇总**（测试/CI/过程文档等，用户可要求放行）
    - **代码风险与非最佳实践前置提示（按需）**：若阅读源码时发现明显 Bug、安全隐患或严重非最佳实践，必须在此单列（附文件路径与问题简述），请用户决定：① 先修复代码再重新生成课程，或 ② 保留当前提交，在课程中作为反面教材/待修警示如实讲解（严禁静默绕过或强行洗白）
    等待用户确认、删减（划掉的技术写入 `excluded_technologies`）或微调后再写文件。
 4. **官方文档核验、快照导出与文档生成**：
    - 按 `references/official-docs-policy.md` 优先调用 Context7（不可用则降级）核验对应版本官方文档。
-   - 运行 `scripts/export_snapshots.py` 将确认后的核心源码在 `HEAD` 时的精确内容导出到 `<output_dir>/lessons/<lesson_id>/snapshots/`。
+   - 运行 `scripts/export_snapshots.py` 将确认后的 Tier 1 核心源码在 `HEAD` 时的精确内容导出到 `<output_dir>/lessons/<lesson_id>/snapshots/`。
    - 按 `templates/resources-index.md` 生成 `<output_dir>/RESOURCES.md`。
-   - 按 `templates/lesson-guide.md` 与 `references/teaching-style.md` 生成 `<output_dir>/lessons/<lesson_id>/README.md`。
-   - 为本课核心快照添加围栏外分段讲解（超过 25 行或含多职责块的文件必须分段，覆盖四类必讲点）；以同一 commit 和文件列表运行 `export_snapshots.py --verify` 核验源码无损，并自检无多职责文件被压缩成单段摘要、无未解释的关键参数或跨文件契约，再核对 README 的阅读顺序与链接。
+   - 按 `templates/lesson-guide.md` 与 `references/teaching-style.md` 生成 `<output_dir>/lessons/<lesson_id>/README.md`（确保全部 Tier 2 文件在第 6 节支撑要点小节被逐个精确点名讲解）。
+   - 为本课核心快照添加围栏外分段讲解（超过 25 行或含多职责块的文件必须分段，覆盖四类必讲点）；以同一 commit 和文件列表运行 `export_snapshots.py --verify` 核验源码无损，并运行 `scripts/verify_lesson.py` 验证 Tier 1/Tier 2 覆盖度与零断链。
    - 按 `templates/readme-guide.md` 生成 `<output_dir>/README.md`（项目总览 + 课程目录 + 技术维度跳转索引）。
-   - 按 `references/manifest-and-incremental.md` 写入 Schema v2 格式的 `<output_dir>/.manifest.json`。
+   - 按 `references/manifest-and-incremental.md` 写入 Schema v2 格式的 `<output_dir>/.manifest.json`（同时登记 `snapshots` 与 `explained_files`）。
 
 ## Workflow 2: `lesson` / `next`（基于增量提交生成下一课）
 
@@ -113,16 +121,16 @@ description: >
    - 课程编号、目录名（如 `02-<stage-slug>`）、覆盖的 Commit 区间与阶段目标
    - 本阶段目录与文件增删改概况（以及是否触发「文件组织方式与最佳实践」展开）
    - 本课新讲技术/新特性清单（明确标注哪些前课已讲技术将被跳过/仅作链接回顾）
-   - 拟写入的优化演进笔记（如有）与拟导出的增量源码快照文件清单
+   - 拟写入的优化演进笔记（如有）与**本阶段实机部署/构建/运维文件分级清单（基于 `diff_manifest.py` 的 `file_classification`）**：列出 Tier 1 增量快照清单、Tier 2 正文逐文件要点清单及已排除的非部署文件汇总
    - **代码风险与非最佳实践前置提示（按需）**：若本区间新增/改动代码存在明显 Bug、安全隐患或严重非最佳实践，必须在此单列（附文件路径与问题简述），请用户决定：① 先修复代码再生成本课，或 ② 保留当前提交并在课中如实标注警示（严禁强行合理化）
    等待用户确认后再执行写入。
 4. **核验、导出快照与写入**：
    - 核验新增/升级技术版本的官方文档并同步更新 `RESOURCES.md`。
-   - 运行 `scripts/export_snapshots.py --commit <to_commit>` 导出本课新增/改动核心文件的只读快照到 `<output_dir>/lessons/<lesson_id>/snapshots/`。
-   - 按 `templates/lesson-guide.md` 生成新课 `<output_dir>/lessons/<lesson_id>/README.md`（不篡改任何前序课程的正文与快照）。
-   - 仅在新课快照中添加围栏外分段讲解（超过 25 行或含多职责块的文件必须分段，覆盖四类必讲点），运行 `export_snapshots.py --verify` 核验源码无损并自检快照讲解深度；阅读并检查新增链路、链接、参数解释与未完成事项的状态。
+   - 运行 `scripts/export_snapshots.py --commit <to_commit>` 导出本课新增/改动 Tier 1 核心文件的只读快照到 `<output_dir>/lessons/<lesson_id>/snapshots/`。
+   - 按 `templates/lesson-guide.md` 生成新课 `<output_dir>/lessons/<lesson_id>/README.md`（不篡改任何前序课程的正文与快照，并确保全部 Tier 2 文件在支撑要点小节逐个点名讲解）。
+   - 仅在新课快照中添加围栏外分段讲解（超过 25 行或含多职责块的文件必须分段，覆盖四类必讲点），运行 `export_snapshots.py --verify` 核验源码无损，并运行 `scripts/verify_lesson.py` 验证覆盖度与零断链。
    - 增量更新 `<output_dir>/README.md`（追加课程目录行、更新技术维度跳转索引与最新同步基准，**严格保留**受保护区）。
-   - 更新 `.manifest.json`（追加新课条目到 `lessons[]`，更新 `technologies` 与 `last_commit` / `last_synced_at`）。
+   - 更新 `.manifest.json`（追加新课条目到 `lessons[]` 并登记 `snapshots` 与 `explained_files`，更新 `technologies` 与 `last_commit` / `last_synced_at`）。
 
 ## Workflow 3: `add`（补漏遗漏技术或代码点）
 
@@ -156,7 +164,7 @@ description: >
 1. **前置检查、历史复算与能力差距审计（Capability Gap Audit）**：
    - 确认 `<output_dir>/.manifest.json` 存在；根据用户参数确定目标课范围：`--lesson <编号/id>` 升级单课，`--all` 升级全部已有课次；未指定范围时默认列出全部已有课次待确认。默认同步升级 `README.md`（含拆分专题文件）与 `snapshots/*.md` 讲解层；仅当用户显式指定 `--readme-only` 时跳过快照讲解升级。
    - 对每门目标课运行 `scripts/diff_manifest.py <repo_path> --manifest <output_dir>/.manifest.json --lesson <lesson_id>` 复算历史提交事实（第 1 课取 `to_commit` 完整已提交文件树；第 2 课及以后取 `from_commit..to_commit` 的 `A/M/D/R` 变更）。若返回 `status == "commit_not_found"`，向用户说明缺失的历史 commit 锚点并跳过该课（严禁以当前 `HEAD` 冒充历史提交）。
-   - **能力差距审计**：对照当前最新 Skill 规范（`skill_version`），逐课检查 `template_version` 及现有文档内容，列出具体差距：例如缺失第 2 节目录变化、第 3 节缺少首次登场组件/类/模块/工具的「基本功能 + 使用场景 + 基本用法」讲解、缺失第 5 节「框架扩展点与触发机制」、章节编号/拆分结构过时、正文存在强行合理化缺陷、快照缺少顶部 `## 模块定位与核心组成` 或段内「涉及的类/模块」就地讲解、未按 25 行门槛分段或缺少框架插槽归属讲解等。
+   - **能力差距审计**：对照当前最新 Skill 规范（`skill_version`），逐课检查 `template_version` 及现有文档内容，列出具体差距：例如缺失第 2 节目录变化、第 3 节缺少首次登场组件/类/模块/工具的「基本功能 + 使用场景 + 基本用法」讲解、缺失第 5 节「框架扩展点与触发机制」、章节编号/拆分结构过时、正文存在强行合理化缺陷、快照缺少顶部 `## 模块定位与核心组成` 或段内「涉及的类/模块」就地讲解、未按 25 行门槛分段或缺少框架插槽归属讲解，以及**实机部署/构建/运维文件存在静默漏讲或通配符折叠、混入测试/CI/过程文档等非部署内容、或存在相对路径断链**等。
 2. **确认 Checkpoint（确认后写入）**：向用户展示重塑升级提案：
    - 将升级的课次清单、各自的 `from_commit..to_commit` 历史锚点与当前版本水位
    - 每课的能力差距审计结果及拟执行的重塑动作（如重构章节、新增第 5 节扩展点表、重写/拆分正文、重分段并升级快照讲解、补采遗漏历史快照等）
@@ -165,4 +173,4 @@ description: >
 3. **破坏式重塑写入、源码保真核验与水位同步**：
    - **重塑课程正文**：按最新 `templates/lesson-guide.md` 与 `references/teaching-style.md` 全面升级每课 `README.md`（及必要时的专题拆分文件），允许调整章节顺序、补齐缺失章节、重写浅薄段落与显式标注缺陷；**严格原样保留并迁移** `<!-- USER_SUPPLEMENTS_START -->` ... `<!-- USER_SUPPLEMENTS_END -->`。
    - **升级快照讲解层（默认开启，除非 `--readme-only`）**：按最新 `references/source-grounding-and-commits.md` 对已有 `snapshots/*.md` 重新分段并升级围栏外讲解（补齐框架插槽归属、四类必讲点与缺陷警示），必要时用该课历史 `to_commit` 补采遗漏核心快照；**严禁篡改任何源码围栏内容**，完成后必须以该课 `to_commit` 运行 `export_snapshots.py --verify` 验证全部快照源码逐字节无损。
-   - **更新版本水位与总导读**：不改动 `.manifest.json` 中的 `last_commit` 及各课 `from_commit`/`to_commit`；写入最新 `skill_version`、各课 `template_version` 与 `last_synced_at`，同步更新根 `README.md` 与 `RESOURCES.md`（严格保留受保护区），最后汇报每课重塑变更摘要与 `--verify` 结果。
+   - **更新版本水位与总导读**：不改动 `.manifest.json` 中的 `last_commit` 及各课 `from_commit`/`to_commit`；同步各课 `snapshots` 与 `explained_files`，运行 `scripts/verify_lesson.py` 验证每课覆盖度与零断链；写入最新 `skill_version`、各课 `template_version` 与 `last_synced_at`，同步更新根 `README.md` 与 `RESOURCES.md`（严格保留受保护区），最后汇报每课重塑变更摘要、`--verify` 与 `verify_lesson.py` 结果。

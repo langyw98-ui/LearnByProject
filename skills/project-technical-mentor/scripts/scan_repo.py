@@ -20,6 +20,12 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from file_scope import classify_file_list  # noqa: E402
+
 try:
     import yaml  # type: ignore[import-untyped]
 except ImportError:
@@ -574,6 +580,7 @@ def scan_repository(repo_path: Path, output_dir: str = "docs/learning") -> dict[
     project_structure = _collect_project_structure(
         root, git_info, scanned_files, norm_output_dir
     )
+    file_classification = classify_file_list(project_structure["files"])
 
     return {
         "repo_root": str(root),
@@ -583,6 +590,7 @@ def scan_repository(repo_path: Path, output_dir: str = "docs/learning") -> dict[
         "languages_by_ext": languages_by_ext,
         "framework_hints": framework_hints,
         "project_structure": project_structure,
+        "file_classification": file_classification,
         "file_hashes": file_hashes,
     }
 

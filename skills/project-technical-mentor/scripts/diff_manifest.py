@@ -19,6 +19,12 @@ import sys
 from pathlib import Path
 from typing import Any
 
+_SCRIPT_DIR = str(Path(__file__).resolve().parent)
+if _SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPT_DIR)
+
+from file_scope import classify_file_list  # noqa: E402
+
 IGNORED_DIRS = frozenset(
     {
         ".git",
@@ -570,6 +576,9 @@ def diff_manifest(
             changed_files_by_lesson,
             unmapped_changed_files,
         ) = _classify_changed_files(raw_changed_files, manifest, output_dir, manifest_rel)
+        file_classification = classify_file_list(
+            [item["path"] for item in changed_files_status if item.get("status") != "D"]
+        )
 
         return {
             "status": "ok",
@@ -582,6 +591,7 @@ def diff_manifest(
             "dirty_files": dirty_files,
             "commits": commits,
             "changed_files_status": changed_files_status,
+            "file_classification": file_classification,
             "changed_manifests": changed_manifests,
             "changed_files_by_tech": changed_files_by_tech,
             "changed_files_by_lesson": changed_files_by_lesson,
@@ -655,6 +665,9 @@ def diff_manifest(
             changed_files_by_lesson,
             unmapped_changed_files,
         ) = _classify_changed_files(raw_changed_files, manifest, output_dir, manifest_rel)
+        file_classification = classify_file_list(
+            [item["path"] for item in changed_files_status if item.get("status") != "D"]
+        )
 
         status = (
             "no_changes"
@@ -671,6 +684,7 @@ def diff_manifest(
             "dirty_files": dirty_files,
             "commits": commits,
             "changed_files_status": changed_files_status,
+            "file_classification": file_classification,
             "changed_manifests": changed_manifests,
             "changed_files_by_tech": changed_files_by_tech,
             "changed_files_by_lesson": changed_files_by_lesson,
@@ -719,6 +733,9 @@ def diff_manifest(
         changed_files_by_lesson,
         unmapped_changed_files,
     ) = _classify_changed_files(raw_changed_files, manifest, output_dir, manifest_rel)
+    file_classification = classify_file_list(
+        [item["path"] for item in changed_files_status if item.get("status") != "D"]
+    )
 
     status = "no_changes" if not raw_changed_files else "ok"
 
@@ -731,6 +748,7 @@ def diff_manifest(
         "dirty_files": [],
         "commits": [],
         "changed_files_status": changed_files_status,
+        "file_classification": file_classification,
         "changed_manifests": changed_manifests,
         "changed_files_by_tech": changed_files_by_tech,
         "changed_files_by_lesson": changed_files_by_lesson,

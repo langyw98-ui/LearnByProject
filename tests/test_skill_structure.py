@@ -19,6 +19,8 @@ def test_references_templates_scripts_and_changelog_exist():
         "scripts/scan_repo.py",
         "scripts/diff_manifest.py",
         "scripts/export_snapshots.py",
+        "scripts/file_scope.py",
+        "scripts/verify_lesson.py",
     ]
     for rel in expected:
         p = SKILL_ROOT / rel
@@ -35,7 +37,7 @@ def test_lesson_guide_template_has_protection_markers_and_required_sections():
         "<!-- USER_SUPPLEMENTS_END -->",
         "本课目标与代码范围",
         "项目目录结构与本阶段文件变化",
-        "必需概念",
+        "首次登场实体与前置概念",
         "端到端链路",
         "框架扩展点与触发机制",
         "关键设计取舍",
@@ -116,7 +118,8 @@ def test_skill_requires_self_contained_lessons_and_annotated_fidelity():
     assert "本地 Markdown 自足" in skill
     assert "快照就地讲解" in skill
     assert "输入或前提" in style
-    assert "作用、关键写法、为何这样用、关联文件" in grounding
+    assert "模块定位与核心组成" in grounding
+    assert "涉及的类/模块" in grounding
     assert "--verify" in grounding
     assert "阅读顺序" in guide
     assert "端到端链路" in guide
@@ -127,7 +130,7 @@ def test_self_contained_lesson_docs_keep_the_reading_order_and_script_contract()
     headings = [
         "本课目标与代码范围",
         "项目目录结构与本阶段文件变化",
-        "必需概念",
+        "首次登场实体与前置概念",
         "端到端链路",
         "框架扩展点与触发机制",
         "关键设计取舍",
@@ -148,7 +151,7 @@ def test_self_contained_lesson_docs_keep_the_reading_order_and_script_contract()
     assert "延伸阅读" in official
     assert "本地 Markdown 自足" in readme
     assert "快照就地讲解" in changelog
-    assert "必需概念" in readme_guide
+    assert "首次登场实体与前置概念" in readme_guide
     assert "延伸阅读" in resources_guide
     for workflow in ("Workflow 1", "Workflow 2", "Workflow 3"):
         section = skill.split("## " + workflow, 1)[1].split("## Workflow", 1)[0]
@@ -246,3 +249,26 @@ def test_framework_extension_points_and_destructive_refresh_rules():
     assert "禁止打包堆砌" in style and "接口契约" in style and "表格防超宽规则" in style
     assert "按单个槽位展开" in skill
     assert "不得只罗列槽位名字" in grounding
+
+
+def test_v2_9_build_deploy_ops_scope_and_verify_lesson_rules():
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    style = (SKILL_ROOT / "references/teaching-style.md").read_text(encoding="utf-8")
+    grounding = (SKILL_ROOT / "references/source-grounding-and-commits.md").read_text(encoding="utf-8")
+    manifest = (SKILL_ROOT / "references/manifest-and-incremental.md").read_text(encoding="utf-8")
+    guide = (SKILL_ROOT / "templates/lesson-guide.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    assert "Build-Deploy-Ops Scope" in skill
+    assert "verify_lesson.py" in skill
+    assert "Tier 1" in skill and "Tier 2" in skill
+    assert "uv.lock" in skill
+    assert "Tier 2" in style and "通配符折叠" in style
+    assert "verify_lesson.py" in grounding and "uv.lock" in grounding
+    assert "file_classification" in manifest
+    assert "explained_files" in manifest
+    assert "verify_lesson.py" in manifest
+    assert "支撑代码、构建与运维文件要点" in guide
+    assert "verify_lesson.py" in readme
+    assert "[v2.9.0]" in changelog

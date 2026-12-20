@@ -1,0 +1,181 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = REPO_ROOT / "skills/project-technical-mentor/scripts"
+
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from file_scope import classify_file_list, classify_repo_file  # noqa: E402
+from verify_lesson import verify_lesson  # noqa: E402
+
+
+def test_file_scope_classifies_build_deploy_ops_and_excluded_files():
+    # Runtime code, build lock, build config, deploy/ops scripts & runbooks -> deploy_build_ops
+    assert classify_repo_file("articles/models.py")["scope"] == "deploy_build_ops"
+    assert classify_repo_file("static/articles/js/drawer.js")["suggested_tier"] == "tier1"
+
+    lock = classify_repo_file("uv.lock")
+    assert lock["scope"] == "deploy_build_ops"
+    assert lock["category"] == "build_lock"
+    assert lock["suggested_tier"] == "tier2"
+
+    assert classify_repo_file("Dockerfile")["category"] == "build_config"
+    assert classify_repo_file("deploy/bootstrap-local.sh")["category"] == "deploy_ops"
+    assert classify_repo_file("ecs/connect.sh")["category"] == "deploy_ops"
+    assert classify_repo_file("docs/staging-certificate-renewal.md")["category"] == "deploy_ops_doc"
+    assert classify_repo_file("llm/prompts/articles/translate_system.md")["category"] == "runtime_prompt"
+
+    # Tests, E2E, evals, CI, IDE, process docs, binaries -> excluded
+    for excluded_path in [
+        "tests/test_models.py",
+        "e2e/run.py",
+        "evals/llm/judge.py",
+        "pytest.ini",
+        ".github/workflows/ci.yml",
+        ".vscode/settings.json",
+        ".gitignore",
+        "docs/superpowers/plans/2026-12-07-plan.md",
+        "AGENTS.md",
+        "README.md",
+        "e2e/fixtures/sample_image.png",
+        "articles/__init__.py",
+    ]:
+        res = classify_repo_file(excluded_path)
+        assert res["scope"] == "excluded", f"Expected excluded: {excluded_path} -> {res}"
+
+    partitioned = classify_file_list(
+        ["config/settings.py", "uv.lock", "tests/test_a.py", ".github/workflows/ci.yml"]
+    )
+    assert [item["path"] for item in partitioned["deploy_build_ops"]] == [
+        "config/settings.py",
+        "uv.lock",
+    ]
+    assert [item["path"] for item in partitioned["excluded"]] == [
+        "tests/test_a.py",
+        ".github/workflows/ci.yml",
+    ]
+
+
+def _write_valid_lesson(lesson_dir: Path) -> None:
+    snap_dir = lesson_dir / "snapshots/config"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    (snap_dir / "settings.py.md").write_text(
+        "# `config/settings.py`\n\n"
+        "## 模块定位与核心组成\n\n- 职责说明\n\n"
+        "### 讲解 1｜配置读取\n\n"
+        "```python\nDEBUG = False\n```\n",
+        encoding="utf-8",
+    )
+    (lesson_dir / "README.md").write_text(
+        "# Lesson 1\n\n"
+        "- [config/settings.py](./snapshots/config/settings.py.md)\n"
+        "- `uv.lock`：锁定依赖版本，配合 `uv sync --frozen` 实现可复现构建。\n"
+        "- [官方文档](https://docs.djangoproject.com/)\n",
+        encoding="utf-8",
+    )
+
+
+def test_verify_lesson_passes_when_coverage_and_links_are_valid(tmp_path: Path):
+    lesson_dir = tmp_path / "lessons/01-skeleton"
+    _write_valid_lesson(lesson_dir)
+
+    result = verify_lesson(
+        lesson_dir,
+        tier1_files=["config/settings.py"],
+        tier2_files=["uv.lock"],
+    )
+    assert result["status"] == "ok"
+    assert result["missing_tier1_snapshots"] == []
+    assert result["shallow_tier1_snapshots"] == []
+    assert result["unmentioned_tier1"] == []
+    assert result["unmentioned_tier2"] == []
+    assert result["broken_links"] == []
+
+
+def test_verify_lesson_catches_wildcard_hiding_shallow_snapshot_and_broken_links(
+    tmp_path: Path,
+):
+    lesson_dir = tmp_path / "lessons/04-demo"
+    snap_dir = lesson_dir / "snapshots/llm"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    # Shallow snapshot missing `## 模块定位与核心组成` and `### 讲解`
+    (snap_dir / "client.py.md").write_text(
+        "# `llm/client.py`\n\n```python\npass\n```\n",
+        encoding="utf-8",
+    )
+    # Prose uses wildcard `static/articles/js/*.js` instead of exact path and has a broken link
+    (lesson_dir / "README.md").write_text(
+        "# Lesson 4\n\n"
+        "- [llm/client.py](./snapshots/llm/client.py.md)\n"
+        "- `static/articles/js/*.js` 前端脚本\n"
+        "- [缺失文档](../../../docs/does-not-exist.md)\n"
+        "```markdown\n[ignored inside code fence](./missing-in-fence.md)\n```\n",
+        encoding="utf-8",
+    )
+
+    result = verify_lesson(
+        lesson_dir,
+        tier1_files=["llm/client.py", "llm/crypto.py"],
+        tier2_files=["static/articles/js/article_slug_tools.js"],
+    )
+    assert result["status"] == "failed"
+    assert result["missing_tier1_snapshots"] == ["llm/crypto.py"]
+    assert len(result["shallow_tier1_snapshots"]) == 1
+    assert result["shallow_tier1_snapshots"][0]["source"] == "llm/client.py"
+    assert result["unmentioned_tier1"] == ["llm/crypto.py"]
+    assert result["unmentioned_tier2"] == ["static/articles/js/article_slug_tools.js"]
+    assert len(result["broken_links"]) == 1
+    assert result["broken_links"][0]["target"] == "../../../docs/does-not-exist.md"
+
+
+def test_verify_lesson_cli_loads_tiers_from_manifest(tmp_path: Path):
+    lesson_dir = tmp_path / "docs/learning/lessons/01-skeleton"
+    _write_valid_lesson(lesson_dir)
+
+    manifest_path = tmp_path / "docs/learning/.manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 2,
+                "skill_version": "2.9.0",
+                "lessons": [
+                    {
+                        "id": "01-skeleton",
+                        "number": 1,
+                        "snapshots": [
+                            {
+                                "source": "config/settings.py",
+                                "snapshot": "lessons/01-skeleton/snapshots/config/settings.py.md",
+                            }
+                        ],
+                        "explained_files": ["uv.lock"],
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS_DIR / "verify_lesson.py"),
+            str(lesson_dir),
+            "--manifest",
+            str(manifest_path),
+            "--lesson",
+            "01-skeleton",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(proc.stdout)
+    assert payload["status"] == "ok"
+    assert payload["tier1_checked"] == 1
+    assert payload["tier2_checked"] == 1

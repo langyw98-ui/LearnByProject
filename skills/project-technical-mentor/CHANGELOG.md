@@ -4,6 +4,23 @@
 
 ---
 
+## [v2.9.0] - 2026-12-20 — 实机部署/构建/运维范围收束、Tier 1/Tier 2 全覆盖与自动校验门禁
+
+### 设计动机
+- `v2.8.0` 在已导出的单文件快照精读上表现扎实，但在大型里程碑实测复盘中暴露出三个结构性缺口：① “哪些文件需要讲解”缺少确定性准入边界，导致课程既可能混入测试/CI/过程文档等非部署内容，又会在新增文件较多时主观抽样、静默漏掉前端 JS、HTML 模板、运行时 Prompt、轻量视图/表单/异常与本地运维脚本，或用 `static/articles/js/*.js` 等通配符一带而过；② `uv.lock` 等构建锁文件被一刀切忽略，缺少对其依赖锁定与构建契约的必要说明；③ 缺少生成后的自动覆盖度与相对路径断链校验，人工编写时容易遗留断链。
+
+### 核心变更
+- **确立「实机部署/构建/运维」准入红线与 Tier 1 / Tier 2 两级全覆盖（`SKILL.md`、`references/teaching-style.md`、`references/source-grounding-and-commits.md`、`templates/lesson-guide.md`）**：
+  - 准入范围限定为实机部署、镜像/依赖构建与线上运维会用到的文件（应用源码、模板、静态 JS/CSS、运行时 Prompt、国际化 `.po`、自定义数据迁移、构建配置与依赖锁文件如 `uv.lock`、容器编排与部署/运维脚本及实机运维手册）；测试/评测/E2E、CI/IDE、开发过程文档、二进制与纯自动生成常规迁移默认排除。
+  - 准入文件按重要性分为 **Tier 1（导快照分段精读）** 与 **Tier 2（在模板第 6 节专设「支撑代码、构建与运维文件要点」逐个精确点名做 2~5 句实质讲解，严禁通配符折叠；锁文件不导全量快照，归入 Tier 2 讲清锁定与构建契约）**。
+- **脚本层新增确定性预分类与覆盖度/断链校验门禁（`scripts/file_scope.py`、`scripts/scan_repo.py`、`scripts/diff_manifest.py`、`scripts/verify_lesson.py`）**：
+  - `scan_repo.py` 与 `diff_manifest.py` 新增 `file_classification`（`deploy_build_ops` / `excluded`）预分类输出，辅助 Checkpoint 零遗漏分级。
+  - 新增 `scripts/verify_lesson.py`：在 `export_snapshots.py --verify` 之外自动校验 Tier 1 快照存在性与精读结构、Tier 2 文件在正文中的精确路径覆盖度，以及全课 `.md` 相对路径零断链。
+- **Manifest 与 `refresh` 升级（`references/manifest-and-incremental.md`）**：
+  - `skill_version` / `template_version` 升级至 `"2.9.0"`；`lessons[]` 新增可选 `explained_files` 字段登记 Tier 2 覆盖台账；`refresh` 差距审计纳入实机部署/构建/运维文件漏讲、非部署内容清理与断链检查。
+
+---
+
 ## [v2.8.0] - 2026-12-18 — 快照顶部模块总览与段内类/模块就地讲解
 
 ### 设计动机

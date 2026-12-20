@@ -4,14 +4,17 @@
 
 - **Repository scan (`init` / recovery)**:
   `python3 <skill_dir>/scripts/scan_repo.py <repo_path> [--output-dir docs/learning]`
-  Outputs JSON with: `repo_root`, `output_dir`, `git` (`enabled`, `head_commit`, `head_short`, `branch`, `dirty`, `dirty_files`), `manifests`, `languages_by_ext`, `framework_hints`, `project_structure` (`source`, `total_files`, `truncated`, `top_level_dirs`, `files`), `file_hashes`.
+  Outputs JSON with: `repo_root`, `output_dir`, `git` (`enabled`, `head_commit`, `head_short`, `branch`, `dirty`, `dirty_files`), `manifests`, `languages_by_ext`, `framework_hints`, `project_structure` (`source`, `total_files`, `truncated`, `top_level_dirs`, `files`), `file_classification` (`deploy_build_ops`, `excluded`), `file_hashes`.
 - **Incremental diff (`lesson`) & historical lesson recomputation (`refresh`)**:
   `python3 <skill_dir>/scripts/diff_manifest.py <repo_path> --manifest <path/to/.manifest.json> [--to <commit>] [--lesson <id_or_number>]`
-  Outputs JSON with: `status` (`"ok" | "no_changes" | "commit_not_found" | "lesson_not_found"`), `mode` (`"git" | "fallback_hash"`), `from_commit`, `to_commit`, `dirty`, `dirty_files`, `commits`, `changed_files_status` (`[{"path", "status": "A|M|D|R|C", "old_path"?}]`), `changed_manifests`, `changed_files_by_tech`, `changed_files_by_lesson`, `unmapped_changed_files`, `warning` (plus `lesson_id` and `lesson_number` when `--lesson` is provided).
+  Outputs JSON with: `status` (`"ok" | "no_changes" | "commit_not_found" | "lesson_not_found"`), `mode` (`"git" | "fallback_hash"`), `from_commit`, `to_commit`, `dirty`, `dirty_files`, `commits`, `changed_files_status` (`[{"path", "status": "A|M|D|R|C", "old_path"?}]`), `file_classification` (`deploy_build_ops`, `excluded`), `changed_manifests`, `changed_files_by_tech`, `changed_files_by_lesson`, `unmapped_changed_files`, `warning` (plus `lesson_id` and `lesson_number` when `--lesson` is provided).
 - **Read-only code snapshot export (`init`, `lesson`, `add`)**:
   `python3 <skill_dir>/scripts/export_snapshots.py <repo_path> --commit <sha_or_HEAD> --out <lesson_dir>/snapshots --files <file1> <file2> ...`
   Outputs JSON with: `mode`, `commit`, `short_commit`, `out_dir`, `exported` (`source`, `snapshot`, `lines`), `skipped` (`source`, `reason`).
   After adding Markdown explanations outside source fences, repeat the command with `--verify`: it reads existing snapshots and compares the ordered concatenation of all code fences with the target commit. An existing matching snapshot is retained without rewriting its explanations; a mismatch or missing snapshot fails. Files without a terminal newline or valid UTF-8 are listed in `skipped` because a standard fenced block cannot preserve their exact bytes; verification exits nonzero when any file is skipped.
+- **Coverage & broken-link verification (`init`, `lesson`, `add`, `refresh`)**:
+  `python3 <skill_dir>/scripts/verify_lesson.py <lesson_dir> --manifest <path/to/.manifest.json> --lesson <id_or_number>` (or `--tier1 ... --tier2 ...`)
+  Verifies that every Tier 1 file (`snapshots[].source`) has an annotated snapshot (`## 模块定位与核心组成` + `### 讲解`) and prose mention, every Tier 2 file (`explained_files`) is explicitly named by exact path in lesson prose, and zero relative Markdown links inside `<lesson_dir>` are broken. Exits nonzero on any failure.
 - **No-Python fallback**: If `python3` is unavailable, inspect manifests directly and run `git status --porcelain`, `git diff --name-only <last_commit>..<to>`, `git log --oneline <last_commit>..<to>`, and `git show <commit>:<path>`.
 
 ## 2. `.manifest.json` Schema v2 (Lesson-Driven)
@@ -21,7 +24,7 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
 ```json
 {
   "schema_version": 2,
-  "skill_version": "2.8.0",
+  "skill_version": "2.9.0",
   "output_dir": "docs/learning",
   "repo_root": ".",
   "git_enabled": true,
@@ -33,7 +36,7 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
       "id": "01-project-skeleton-and-deployment",
       "number": 1,
       "title": "第 1 课：项目骨架与容器化部署",
-      "template_version": "2.8.0",
+      "template_version": "2.9.0",
       "doc_path": "lessons/01-project-skeleton-and-deployment/README.md",
       "snapshot_dir": "lessons/01-project-skeleton-and-deployment/snapshots",
       "from_commit": null,
@@ -55,6 +58,7 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
           "snapshot": "lessons/01-project-skeleton-and-deployment/snapshots/config/settings.py.md"
         }
       ],
+      "explained_files": ["uv.lock"],
       "optimizations": [],
       "user_supplements": []
     }
@@ -82,7 +86,8 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
 ```
 
 ### Field Rules
-- **`skill_version` & `lessons[].template_version`**: Records the Skill version (e.g., `"2.8.0"`) under which the curriculum and each lesson were generated or last refreshed. Legacy manifests without these fields are automatically audited against the latest Skill rules during `refresh`.
+- **`skill_version` & `lessons[].template_version`**: Records the Skill version (e.g., `"2.9.0"`) under which the curriculum and each lesson were generated or last refreshed. Legacy manifests without these fields are automatically audited against the latest Skill rules during `refresh`.
+- **`lessons[].explained_files` (Tier 2 coverage ledger)**: Lists repo-relative POSIX paths of Tier 2 build/deploy/runtime/ops files explained in lesson prose without an exported snapshot (e.g., `uv.lock`, lightweight templates/JS/views, operational runbooks). Used alongside `snapshots` by `scripts/verify_lesson.py` to enforce zero silent drops.
 - **`excluded_technologies`**: Technologies the user crossed out during a checkpoint. Future `lesson` runs **must respect** this list and never re-propose excluded technologies unless the user explicitly runs `add`.
 - **`origin`**: `"detected"` for auto-discovered technologies; `"user_added"` when added via `add`. If a user adds a previously excluded technology, remove its slug from `excluded_technologies`.
 - **`source_files` & `source_refs`**: Use repo-relative POSIX paths (e.g., `config/settings.py`). `diff_manifest.py` matches both `technologies[].covered_topics[].source_refs` and `lessons[].source_files`.
@@ -143,7 +148,7 @@ When the skill's capabilities, lesson template, or explanation standards evolve 
   - **Default mode (full quality upgrade)**: Upgrades both `README.md` (plus any split topic subfiles) **and** the explanation layer outside code fences in `snapshots/*.md` (re-segmenting, adding framework-slot attribution, defect callouts, etc., and optionally backfilling missing key snapshots at `to_commit`).
   - **Optional `--readme-only`**: Restricts the upgrade to `README.md` (and topic subfiles) without touching existing `snapshots/*.md`.
 - **Capability Gap Audit**:
-  - Compare each target lesson's `template_version` (if missing, treat as legacy) and actual file contents against the latest Skill standards (current `skill_version`), listing concrete gaps (e.g., missing directory-structure section, Section 3 missing first-appearance entity introductions covering basic function / usage scenarios / minimal usage, missing Section 5 「框架扩展点与触发机制」, snapshots missing top-level `## 模块定位与核心组成` or per-segment class/module explanations, shallow or unsegmented snapshots, rationalized defects, outdated section numbering) in the confirmation Checkpoint.
+  - Compare each target lesson's `template_version` (if missing, treat as legacy) and actual file contents against the latest Skill standards (current `skill_version`), listing concrete gaps (e.g., missing directory-structure section, Section 3 missing first-appearance entity introductions covering basic function / usage scenarios / minimal usage, missing Section 5 「框架扩展点与触发机制」, snapshots missing top-level `## 模块定位与核心组成` or per-segment class/module explanations, shallow or unsegmented snapshots, rationalized defects, outdated section numbering, **unexplained or wildcard-hidden build/deploy/runtime/ops files, out-of-scope test/CI/process-doc clutter, or broken relative Markdown links**) in the confirmation Checkpoint.
 - **Deterministic historical facts**:
   - Run `diff_manifest.py <repo_path> --manifest <output_dir>/.manifest.json --lesson <lesson_id>` for each target lesson.
   - For Lesson 1 (`from_commit: null`), the script lists all committed files at `to_commit` via `git ls-tree` (`status: "A"`).
