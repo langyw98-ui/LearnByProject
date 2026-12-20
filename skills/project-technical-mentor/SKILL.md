@@ -54,8 +54,8 @@ description: >
 5. **实机部署/构建/运维全覆盖与分级讲解（Build-Deploy-Ops Scope & Tiered Coverage）**：
    - **准入红线**：面向学习本项目开发技术与实机交付的读者，课程覆盖范围限定为**实机部署、镜像/依赖构建与线上运维会用到的文件**（应用源码、模板、静态 JS/CSS、运行时 Prompt、国际化词条、自定义数据迁移、构建配置与依赖锁文件如 `uv.lock`、容器编排、部署/运维脚本与实机运维手册）。
    - **默认排除**：测试/离线评测/拟人 E2E（`tests/`、`e2e/`、`evals/`、`pytest.ini`）、CI 与 IDE/仓库元数据（`.github/`、`.vscode/`、`.gitignore`）、开发过程与规划文档（`docs/superpowers/`、`docs/original_doc/`、`docs/baseline/`、`docs/development/`、`AGENTS.md`、`README.md`、`docs/learning/`）、二进制资源、空 `__init__.py`、极简样板及纯自动生成的常规 schema 迁移，默认不讲解、不导快照（Checkpoint 一次性列出排除汇总，用户需要时可手动放行或用 `add` 补入）。
-   - **两级全覆盖（严禁静默遗漏或通配符隐藏）**：准入范围内的所有新增（`[A]`）与实质改动（`[M]`）文件须全部归入 **Tier 1（核心主线：正文剖析 + 独立分段快照精读）** 或 **Tier 2（支撑代码/模板/构建锁文件/运维手册：正文专设小节逐个精确点名做 2~5 句要点讲解，不强求快照，禁止用 `*.js`/`*.html` 通配符折叠）**。
-   - **自动化覆检门禁**：每次写入或升级课程后，除 `export_snapshots.py --verify` 外，必须运行 `scripts/verify_lesson.py` 校验 Tier 1/Tier 2 覆盖度与相对路径零断链。
+   - **两级全覆盖与 `[M]/[R]/[D]` 变更闭环（严禁静默遗漏或通配符隐藏）**：准入范围内的所有新增（`[A]`）、实质改动（`[M]`）与重命名（`[R]`）文件须全部归入 **Tier 1（核心主线：正文剖析 + 独立分段快照精读；跨课复现的 `[M]` 快照须标注增量边界）** 或 **Tier 2（支撑代码/模板/构建锁文件/运维手册：正文专设小节逐个精确点名做 2~5 句要点讲解，不强求快照，禁止用 `*.js`/`*.html` 通配符折叠）**；所有准入范围内的 `[D]` 删除文件与 `[R]` 旧路径必须在正文中显式交代去向与替代落点。解释 `[M]`/`[R]`/`[D]` 动因时，若仓库在 `to_commit` 存在基线/设计/ADR 文档（如 `docs/baseline/`），优先结合该历史版本文档提升推断可靠性；若无此类文档则仅基于代码 diff 推断，不将设计文档设为必需前置条件。
+   - **自动化覆检门禁**：每次写入或升级课程后，除 `export_snapshots.py --verify` 外，必须运行 `scripts/verify_lesson.py --repo <repo_path>` 校验 Git 真实 `[A]/[M]/[R]/[D]` 覆盖度、`[M]` 复现快照增量标记、第 7 节三档阅读深度标注与相对路径零断链。
 6. **受保护区零破坏**：所有课程 `README.md` 与根 `README.md` 中 `<!-- USER_SUPPLEMENTS_START -->` 与 `<!-- USER_SUPPLEMENTS_END -->` 之间的内容在任何自动更新中必须原样保留。
 7. **反注水与跨课去重**：前序课程已讲过的技术基础不在新课重复科普（仅一句话回顾并链接前课）；`[M]` 修改文件聚焦本阶段实质增量逻辑；不写项目未用到的特性，不生成练习题/测验/独立可运行示例工程/进度追踪表，不把普通业务增删或文案修改强行写成优化演进笔记。
 
@@ -78,9 +78,9 @@ description: >
 - **只读源码快照导出（`init`、`lesson`、`add`）**：
   - `python3 <skill_dir>/scripts/export_snapshots.py <repo_path> --commit <sha_or_HEAD> --out <output_dir>/lessons/<lesson_id>/snapshots --files <file1> <file2> ...`
   - 完成快照讲解后以同样参数追加 `--verify`；已存在且源码一致的快照不会被导出器覆盖，源码不一致则报错。
-- **覆盖度与相对路径断链校验（`init`、`lesson`、`add`、`refresh` 必跑）**：
-  - `python3 <skill_dir>/scripts/verify_lesson.py <output_dir>/lessons/<lesson_id> --manifest <output_dir>/.manifest.json --lesson <lesson_id>`（或显式传 `--tier1 ... --tier2 ...`）
-  - 核验全部 Tier 1 文件已导出含模块总览与分段讲解的快照、全部 Tier 2 文件已在正文被精确路径点名，且本课 `.md` 无相对路径断链。
+- **覆盖度、Git 变更闭环与相对路径断链校验（`init`、`lesson`、`add`、`refresh` 必跑）**：
+  - `python3 <skill_dir>/scripts/verify_lesson.py <output_dir>/lessons/<lesson_id> --manifest <output_dir>/.manifest.json --lesson <lesson_id> --repo <repo_path>`（或显式传 `--tier1 ... --tier2 ...`）
+  - 核验全部 Tier 1 快照结构与第 7 节三档阅读深度标注、全部 Tier 2 精确路径覆盖、Git `from_commit..to_commit` 中部署范围 `[A]/[M]/[R]/[D]` 变更零遗漏（含 `[R]` 旧路径与 `[M]` 复现快照增量标记），且本课 `.md` 无相对路径断链。
 - **无 `python3` 优雅降级**：若宿主环境无 `python3`，直接检查生态清单文件并运行 `git status --porcelain`、`git rev-parse HEAD`、`git log --oneline <last_commit>..HEAD`、`git diff --name-only <last_commit>..HEAD`、`git show <commit>:<path>` 完成等价分析与快照提取。
 
 ---
@@ -164,7 +164,7 @@ description: >
 1. **前置检查、历史复算与能力差距审计（Capability Gap Audit）**：
    - 确认 `<output_dir>/.manifest.json` 存在；根据用户参数确定目标课范围：`--lesson <编号/id>` 升级单课，`--all` 升级全部已有课次；未指定范围时默认列出全部已有课次待确认。默认同步升级 `README.md`（含拆分专题文件）与 `snapshots/*.md` 讲解层；仅当用户显式指定 `--readme-only` 时跳过快照讲解升级。
    - 对每门目标课运行 `scripts/diff_manifest.py <repo_path> --manifest <output_dir>/.manifest.json --lesson <lesson_id>` 复算历史提交事实（第 1 课取 `to_commit` 完整已提交文件树；第 2 课及以后取 `from_commit..to_commit` 的 `A/M/D/R` 变更）。若返回 `status == "commit_not_found"`，向用户说明缺失的历史 commit 锚点并跳过该课（严禁以当前 `HEAD` 冒充历史提交）。
-   - **能力差距审计**：对照当前最新 Skill 规范（`skill_version`），逐课检查 `template_version` 及现有文档内容，列出具体差距：例如缺失第 2 节目录变化、第 3 节缺少首次登场组件/类/模块/工具的「基本功能 + 使用场景 + 基本用法」讲解、缺失第 5 节「框架扩展点与触发机制」、章节编号/拆分结构过时、正文存在强行合理化缺陷、快照缺少顶部 `## 模块定位与核心组成` 或段内「涉及的类/模块」就地讲解、未按 25 行门槛分段或缺少框架插槽归属讲解，以及**实机部署/构建/运维文件存在静默漏讲或通配符折叠、混入测试/CI/过程文档等非部署内容、或存在相对路径断链**等。
+   - **能力差距审计**：对照当前最新 Skill 规范（`skill_version`），逐课检查 `template_version` 及现有文档内容，列出具体差距：例如缺失第 2 节目录变化、第 3 节缺少首次登场组件/类/模块/工具的「基本功能 + 使用场景 + 基本用法」讲解、缺失第 5 节「框架扩展点与触发机制」、第 7 节「快照阅读顺序」缺少三档「来源与阅读深度」标注（区分略读样板/工具生成、骨架+定制、项目手写）、章节编号/拆分结构过时、正文存在强行合理化缺陷、快照缺少顶部 `## 模块定位与核心组成` 或段内「涉及的类/模块」就地讲解、未按 25 行门槛分段或缺少框架插槽归属讲解，以及**实机部署/构建/运维文件存在静默漏讲或通配符折叠、混入测试/CI/过程文档等非部署内容、或存在相对路径断链**等。
 2. **确认 Checkpoint（确认后写入）**：向用户展示重塑升级提案：
    - 将升级的课次清单、各自的 `from_commit..to_commit` 历史锚点与当前版本水位
    - 每课的能力差距审计结果及拟执行的重塑动作（如重构章节、新增第 5 节扩展点表、重写/拆分正文、重分段并升级快照讲解、补采遗漏历史快照等）

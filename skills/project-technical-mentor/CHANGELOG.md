@@ -4,6 +4,36 @@
 
 ---
 
+## [v2.11.0] - 2026-12-20 — `[M]/[R]/[D]` 变更全自动校验门禁与可选基线/设计文档动因溯源
+
+### 设计动机
+- 实测复盘已有 4 门课暴露出三类自动化盲区：① `verify_lesson.py` 仅核对 `.manifest.json` 自己登记的清单，未反向对照 Git 真实 `from_commit..to_commit` 变更，无法自动拦截被遗漏的 `[D]` 删除文件（如第 3 课迁移/删除的 `docs/deployment.md`）或被误标为 `[A]` 的 `[R]` 重命名旧路径（如 `docs/staging-certificate-renewal.md`）；② 跨课复现的 `[M]` 全量快照（如多课均出现的 `config/settings.py`）缺少强制的本课增量标记；③ 解释 `[M]`/`[D]`/`[R]` 动因时，若仓库存在基线/设计/ADR 文档（如 `docs/baseline/`），将其作为可选历史证据源可显著提升推断可靠性，但又不能设为必需前置条件或越界读取未来 `HEAD` 文档。
+
+### 核心变更
+- **`scripts/verify_lesson.py` 升级为 Git 闭环校验门禁（新增 `--repo` 参数）**：
+  - 反向拉取 `from_commit..to_commit` 经 `file_scope.py` 过滤的真实部署/构建/运维变更，硬校验：`uncovered_git_changes`（`[A]`/`[M]`/`[R]` 零遗漏）、`unmentioned_deleted_files`（`[D]` 必点名并交代）、`unmentioned_renamed_old_paths`（`[R]` 必提旧路径）、`unmarked_modified_snapshots`（跨课复现 `[M]` 快照必含本课增量标记）、`section7_missing_snapshots` / `section7_missing_depth_labels`（第 7 节三档阅读深度硬校验）。
+- **确立可选基线/设计文档动因溯源规则（`SKILL.md`、`references/source-grounding-and-commits.md`、`references/teaching-style.md`）**：
+  - 解释 `[M]`/`[D]`/`[R]` 动因时，若仓库在 `to_commit` 存在基线/需求/架构/ADR 文档，优先通过 `git show <to_commit>:<path>` 结合 commit message 提升推断可靠性；若仓库无此类文档，则仅基于代码 diff 推断，不将设计文档设为必需资料。
+- **版本水位升级（`references/manifest-and-incremental.md`）**：`skill_version` 与 `template_version` 升级至 `"2.11.0"`。
+
+---
+
+## [v2.10.0] - 2026-12-20 — 第 7 节「快照阅读顺序」新增三档「来源与阅读深度」标注
+
+### 设计动机
+- `v2.9.0` 通过 Tier 1 / Tier 2 分级已经过滤了非部署文件与低信号样板，但进入 Tier 1 快照的文件内部仍存在阅读深度差异（例如 `manage.py`、`config/wsgi.py`、`0001_initial.py` 这类框架样板/工具生成文件，与 `config/settings.py`、`models.py`、`compose.yaml` 等核心手写/定制文件在阅读顺序表中权重相同），容易让初学者在框架样板上过度深挖，而简单二分为“自动生成 vs 手写”又容易把重度定制的框架骨架文件误标为“自动生成”或违背 Git 事实溯源边界。
+
+### 核心变更
+- **第 7 节「快照阅读顺序」新增三档「来源与阅读深度」列（`templates/lesson-guide.md`、`references/teaching-style.md`）**：
+  - 统一使用 4 列紧凑表（`顺序 | 文件与关注点 | 来源与阅读深度 | 与下一步的联系`），为每份快照标注三档之一：
+    - `略读 · 框架样板 / 工具生成`（了解来源与职责即可，无需手写或逐行深究）；
+    - `精读 · 框架骨架 + 项目定制`（路径遵循框架约定，重点读本项目定制的配置、路由与字段）；
+    - `精读 · 项目手写`（本项目独立编写的业务、架构或运维代码，重点理解设计动机与关键参数）。
+- **版本水位与 `refresh` 审计同步（`SKILL.md`、`references/manifest-and-incremental.md`）**：
+  - `skill_version` / `template_version` 升级至 `"2.10.0"`，将第 7 节是否具备三档「来源与阅读深度」标注纳入 `refresh` 能力差距审计项。
+
+---
+
 ## [v2.9.0] - 2026-12-20 — 实机部署/构建/运维范围收束、Tier 1/Tier 2 全覆盖与自动校验门禁
 
 ### 设计动机

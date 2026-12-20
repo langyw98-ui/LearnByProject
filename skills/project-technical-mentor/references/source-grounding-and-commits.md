@@ -27,6 +27,7 @@ Because source files evolve across milestones, citing only live workspace paths 
     3. **跨文件契约与上下游联动**：明确指出这几行代码与项目内哪份文件的哪处配置是一对契约（例如反向代理 `nginx.conf` 的 `proxy_set_header` 转发头 ↔ 应用配置 `settings.py` 的 `ALLOWED_HOSTS` 与 `SECURE_PROXY_SSL_HEADER` ↔ 容器编排 `compose.yaml` 的端口与环境变量约定）。
     4. **边界与易错点（含缺陷与反模式警示）**：本仓库特化写法与官方常规写法的差异、容易被初学者误解的机制或尚未完成的边界；若该代码段存在明显 Bug、安全风险或非最佳实践，必须显式标注 `【潜在 Bug/安全风险】` 或 `【非最佳实践/可改进】`，直接说明问题原因与正确写法思路，**严禁**为缺陷强行圆场。
   - **克制边界（不逐行翻译）**：不逐行解释普通 `import`、自解释变量赋值或纯样板代码。
+  - **跨课复现 `[M]` 快照的增量标记**：当某文件在前序课次已讲过、本课因 `[M]` 改动重新导出完整快照时，须在顶部模块总览或小节标题中显式标注本课增量与前课沿用边界（如 `### 讲解 2｜[本课新增] ...`、`[本课改动]`、`[沿用第 1 课]`），避免读者重读旧代码而找不到本阶段改动。
   - **正反范例对照**：
     - ❌ **过浅（禁止）**：在 60 行 `settings.py` 顶部只写「前半部分校验环境变量，中间配置 app，末尾配置安全项」，下面贴一个 60 行未分段的代码块。
     - ✅ **合格（分段精读）**：将 `settings.py` 按职责拆成「`### 讲解 1｜环境变量与 Host/Origin 校验`」「`### 讲解 2｜数据库连接配置`」「`### 讲解 3｜应用注册、中间件与模板配置`」「`### 讲解 4｜HTTPS 安全头与反向代理契约`」四组“讲解 + 对应代码围栏”，逐段讲清上述四类必讲点，且四段围栏顺序拼接后与原文件逐字节一致。
@@ -39,7 +40,7 @@ Because source files evolve across milestones, citing only live workspace paths 
   - **Tier 1 (export read-only snapshot + segmented deep-dive)**: Core business modules, framework extension points, key build/orchestration configs, core deployment & ops scripts, core prompt contracts, and complex frontend JS (or any Tier 2 code file > ~40 lines with non-trivial logic).
   - **Tier 2 (exact-path prose explanation, snapshot optional)**: Build lockfiles, lightweight views/forms/exceptions, small-to-medium templates/CSS/helper scripts, non-core prompts, operational runbooks, and localized `[M]` edits. Must be explicitly named by exact repo-relative path in lesson prose (no wildcard globbing like `*.js`).
   - **Default excluded (do not explain or snapshot unless explicitly requested by user)**: Test/eval/E2E suites (`tests/**`, `e2e/**`, `evals/**`, `pytest.ini`), CI/IDE/Git metadata (`.github/**`, `.vscode/**`, `.gitignore`), development process/planning docs (`docs/superpowers/**`, `docs/original_doc/**`, `docs/baseline/**`, `docs/development/**`, `AGENTS.md`, `README.md`), binary assets, empty `__init__.py`, trivial boilerplate (e.g., 4-line `apps.py`), and pure framework auto-generated schema migrations.
-- **Coverage & broken-link gate (`verify_lesson.py`)**: After running `export_snapshots.py --verify`, always run `scripts/verify_lesson.py <lesson_dir> --manifest <manifest> --lesson <lesson_id>` to deterministically verify that every Tier 1 file has an annotated snapshot, every Tier 2 file is explicitly named in lesson prose, and zero relative Markdown links are broken.
+- **Coverage & broken-link gate (`verify_lesson.py`)**: After running `export_snapshots.py --verify`, always run `scripts/verify_lesson.py <lesson_dir> --manifest <manifest> --lesson <lesson_id> --repo <repo_path>` to deterministically verify: (1) every Tier 1 file has an annotated snapshot and Section 7 entry with a valid 3-tier reading-depth label; (2) every Tier 2 file is explicitly named in lesson prose; (3) when `--repo` is provided, every Git deploy/build/ops `[A]`/`[M]`/`[R]` change is covered, every `[D]` deleted deploy file and `[R]` old path is explicitly explained in prose, and recurring `[M]` Tier 1 snapshots include incremental markers; and (4) zero relative Markdown links are broken.
 - **Why `.md` wrappers (`snapshots/<rel_path>.md`)**:
   - Wrapping each snapshot in one or more fenced Markdown code blocks preserves syntax highlighting and clickable links in editors and GitHub.
   - Non-code `.md` extensions prevent the target repository's linters, typecheckers, and test runners (`ruff`, `pytest`, `mypy`, `eslint`, `tsc`) from accidentally scanning historical lesson snapshots.
@@ -75,4 +76,15 @@ Do **not** create optimization notes for:
 - Adding, renaming, or removing ordinary business fields/endpoints without a new technical pattern.
 - Formatting, linting, comment-only, or trivial typo/bug fixes that carry no transferable technical lesson.
 
-When an optimization qualifies, document it using `templates/optimization-note.md` inside the lesson's Section 7 and record its metadata (`id`, `title`, `from_commit`, `to_commit`, `source_refs`) in `.manifest.json`.
+When an optimization qualifies, document it using `templates/optimization-note.md` inside the lesson's Section 8 and record its metadata (`id`, `title`, `from_commit`, `to_commit`, `source_refs`) in `.manifest.json`.
+
+## 5. Change-Rationale Grounding for `[M]` / `[D]` / `[R]` (Optional Design/Baseline Docs)
+
+When explaining *why* a file was modified (`[M]`), renamed (`[R]`), or deleted (`[D]`) in `from_commit..to_commit`, follow this evidence hierarchy:
+
+1. **Recorded project context at `to_commit` (optional booster, never required)**:
+   - Inspect commit messages in `git log <from_commit>..<to_commit>`.
+   - If the repository contains baseline, PRD, TDD, ADR, RFC, or milestone docs (e.g., `docs/baseline/`, `docs/adr/`, `PRD.md`, `TDD.md`, `CHANGELOG.md`), read their state **at the lesson's `to_commit`** (`git show <to_commit>:<path>`) to ground `[M]`/`[D]`/`[R]` explanations in recorded product/architectural decisions.
+   - **Never read future `HEAD` docs for historical lessons** (prevents time-travel contamination), and **never treat design/baseline docs as mandatory**—they are reliability boosters when present, not prerequisites. Keep them as background evidence rather than exporting them as Tier 1/Tier 2 lesson deliverables.
+2. **Code-diff grounding (always available fallback)**:
+   - When a repository has no baseline or design documents (or they do not mention the change), infer the rationale strictly from `git diff <from_commit>..<to_commit>` and caller/dependency changes, and clearly label the inferred motivation under `【AI 分析/建议】`.

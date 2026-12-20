@@ -272,3 +272,39 @@ def test_v2_9_build_deploy_ops_scope_and_verify_lesson_rules():
     assert "支撑代码、构建与运维文件要点" in guide
     assert "verify_lesson.py" in readme
     assert "[v2.9.0]" in changelog
+
+
+def test_v2_10_snapshot_reading_depth_classification_rules():
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    style = (SKILL_ROOT / "references/teaching-style.md").read_text(encoding="utf-8")
+    manifest = (SKILL_ROOT / "references/manifest-and-incremental.md").read_text(encoding="utf-8")
+    guide = (SKILL_ROOT / "templates/lesson-guide.md").read_text(encoding="utf-8")
+    changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    for text in (style, guide):
+        assert "略读 · 框架样板 / 工具生成" in text
+        assert "精读 · 框架骨架 + 项目定制" in text
+        assert "精读 · 项目手写" in text
+    assert "来源与阅读深度" in skill
+    assert "来源与阅读深度" in guide
+    assert "来源与阅读深度" in manifest
+    assert "[v2.10.0]" in changelog
+
+
+def test_v2_11_git_change_closure_and_optional_baseline_docs_rules():
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    style = (SKILL_ROOT / "references/teaching-style.md").read_text(encoding="utf-8")
+    grounding = (SKILL_ROOT / "references/source-grounding-and-commits.md").read_text(encoding="utf-8")
+    manifest = (SKILL_ROOT / "references/manifest-and-incremental.md").read_text(encoding="utf-8")
+    changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    assert "--repo" in skill
+    assert "--repo" in grounding
+    assert "--repo" in manifest
+    assert "unmentioned_deleted_files" in manifest
+    assert "unmarked_modified_snapshots" in manifest
+    assert "不将设计文档设为必需" in skill
+    assert "不将设计文档设为必需" in style
+    assert "never required" in grounding
+    assert "2.11.0" in manifest
+    assert "[v2.11.0]" in changelog

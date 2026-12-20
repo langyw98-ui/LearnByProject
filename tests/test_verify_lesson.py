@@ -179,3 +179,82 @@ def test_verify_lesson_cli_loads_tiers_from_manifest(tmp_path: Path):
     assert payload["status"] == "ok"
     assert payload["tier1_checked"] == 1
     assert payload["tier2_checked"] == 1
+
+
+def test_verify_lesson_enforces_git_changes_deleted_renamed_modified_and_section7(
+    tmp_path: Path,
+):
+    lesson_dir = tmp_path / "lessons/03-demo"
+    snap_dir = lesson_dir / "snapshots/config"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    # Recurring [M] snapshot missing incremental marker
+    (snap_dir / "settings.py.md").write_text(
+        "# `config/settings.py`\n\n"
+        "## 模块定位与核心组成\n\n- 配置说明\n\n"
+        "### 讲解 1｜基础配置\n\n"
+        "```python\nDEBUG = False\n```\n",
+        encoding="utf-8",
+    )
+    # README has Section 7 without valid depth label and misses [D] + [R] old_path
+    (lesson_dir / "README.md").write_text(
+        "# Lesson 3\n\n"
+        "- [config/settings.py](./snapshots/config/settings.py.md)\n"
+        "- `deploy/nginx-local/default.conf`\n\n"
+        "## 7. 快照阅读顺序\n\n"
+        "| 顺序 | 文件 | 联系 |\n|---|---|---|\n"
+        "| 1 | [settings.py](./snapshots/config/settings.py.md) | 配置 |\n",
+        encoding="utf-8",
+    )
+
+    git_changes = [
+        {"status": "M", "path": "config/settings.py"},
+        {"status": "R", "old_path": "deploy/nginx.conf", "path": "deploy/nginx-local/default.conf"},
+        {"status": "D", "path": "docs/deployment.md"},
+        {"status": "A", "path": "articles/models.py"},
+        {"status": "D", "path": "tests/test_old.py"},  # excluded -> ignored
+    ]
+
+    result = verify_lesson(
+        lesson_dir,
+        tier1_files=["config/settings.py"],
+        tier2_files=["deploy/nginx-local/default.conf"],
+        git_changes=git_changes,
+        prior_lesson_files={"config/settings.py", "deploy/nginx.conf", "docs/deployment.md"},
+    )
+    assert result["status"] == "failed"
+    assert result["uncovered_git_changes"] == [{"status": "A", "path": "articles/models.py"}]
+    assert result["unmentioned_deleted_files"] == ["docs/deployment.md"]
+    assert result["unmentioned_renamed_old_paths"] == [
+        {"old_path": "deploy/nginx.conf", "path": "deploy/nginx-local/default.conf"}
+    ]
+    assert result["unmarked_modified_snapshots"] == ["config/settings.py"]
+    assert len(result["section7_missing_depth_labels"]) == 1
+
+    # Fix every issue -> should pass
+    (snap_dir / "settings.py.md").write_text(
+        "# `config/settings.py`\n\n"
+        "## 模块定位与核心组成\n\n- 本课新增多语言配置（沿用第 1 课基础校验）\n\n"
+        "### 讲解 1｜[本课改动] 配置\n\n"
+        "```python\nDEBUG = False\n```\n",
+        encoding="utf-8",
+    )
+    (lesson_dir / "README.md").write_text(
+        "# Lesson 3\n\n"
+        "- [config/settings.py](./snapshots/config/settings.py.md)\n"
+        "- [R] `deploy/nginx-local/default.conf`（原 `deploy/nginx.conf`）\n"
+        "- [D] `docs/deployment.md`（迁移至新目录）\n"
+        "- [A] `articles/models.py`\n\n"
+        "## 7. 快照阅读顺序\n\n"
+        "| 顺序 | 文件 | 来源与阅读深度 | 联系 |\n|---|---|---|---|\n"
+        "| 1 | [settings.py](./snapshots/config/settings.py.md) | `精读 · 框架骨架 + 项目定制` | 配置 |\n",
+        encoding="utf-8",
+    )
+
+    fixed = verify_lesson(
+        lesson_dir,
+        tier1_files=["config/settings.py"],
+        tier2_files=["deploy/nginx-local/default.conf", "articles/models.py"],
+        git_changes=git_changes,
+        prior_lesson_files={"config/settings.py", "deploy/nginx.conf", "docs/deployment.md"},
+    )
+    assert fixed["status"] == "ok", fixed
