@@ -12,15 +12,19 @@ def test_references_templates_scripts_and_changelog_exist():
         "references/official-docs-policy.md",
         "references/source-grounding-and-commits.md",
         "references/manifest-and-incremental.md",
+        "references/feature-track.md",
         "templates/readme-guide.md",
         "templates/resources-index.md",
         "templates/lesson-guide.md",
+        "templates/feature-guide.md",
+        "templates/feature-readme-guide.md",
         "templates/optimization-note.md",
         "scripts/scan_repo.py",
         "scripts/diff_manifest.py",
         "scripts/export_snapshots.py",
         "scripts/file_scope.py",
         "scripts/verify_lesson.py",
+        "scripts/verify_feature.py",
     ]
     for rel in expected:
         p = SKILL_ROOT / rel
@@ -86,7 +90,7 @@ def test_skill_md_frontmatter_commands_and_links():
     assert skill_md.startswith("---\n")
     assert "name: project-technical-mentor" in skill_md
     assert "description:" in skill_md
-    for cmd in ["init", "lesson", "next", "add", "supplement", "refresh"]:
+    for cmd in ["init", "lesson", "next", "feature", "add", "supplement", "refresh", "help"]:
         assert f"`{cmd}`" in skill_md, f"Missing command documentation: {cmd}"
     # Every referenced local path in references/, templates/, scripts/ must exist
     refs = re.findall(r"(?:references|templates|scripts)/[A-Za-z0-9_.-]+", skill_md)
@@ -308,3 +312,112 @@ def test_v2_11_git_change_closure_and_optional_baseline_docs_rules():
     assert "never required" in grounding
     assert "2.11.0" in manifest
     assert "[v2.11.0]" in changelog
+
+
+def test_feature_guide_and_readme_templates_have_required_sections_and_markers():
+    guide = (SKILL_ROOT / "templates/feature-guide.md").read_text(encoding="utf-8")
+    for field in [
+        "feature_id:",
+        "title:",
+        "commit:",
+        "direction:",
+        "snapshot_dir:",
+        "last_synced_at:",
+    ]:
+        assert field in guide, f"Missing frontmatter field in feature-guide.md: {field}"
+
+    headings = [
+        "## 1. 本专项目标、范围与代码锚点",
+        "## 2. 用户视角端到端全景（定锚）",
+        "## 3. 涉及文件清单与分层职责",
+        "## 4. 首次登场实体与前置概念",
+        "## 5. 自底向上逐层拆解",
+        "## 6. 框架扩展点与触发机制",
+        "## 7. 快照精读顺序与共享文件焦点索引",
+        "## 8. 边界条件、易错点与改进观察",
+        "## 9. 本专项补充与问答沉淀",
+    ]
+    positions = [guide.index(h) for h in headings]
+    assert positions == sorted(positions), "Feature guide headings are not in required order"
+
+    for marker in [
+        "--direction top-down",
+        "略读 · 框架样板 / 工具生成",
+        "精读 · 框架骨架 + 项目定制",
+        "精读 · 项目手写",
+        "【潜在 Bug/安全风险】",
+        "【非最佳实践/可改进】",
+        "<!-- USER_SUPPLEMENTS_START -->",
+        "<!-- USER_SUPPLEMENTS_END -->",
+    ]:
+        assert marker in guide, f"Missing marker in feature-guide.md: {marker}"
+
+    readme_guide = (SKILL_ROOT / "templates/feature-readme-guide.md").read_text(encoding="utf-8")
+    for marker in [
+        "RESOURCES.md",
+        "专项课程目录",
+        "技术与层级检索索引",
+        "<!-- USER_SUPPLEMENTS_START -->",
+        "<!-- USER_SUPPLEMENTS_END -->",
+    ]:
+        assert marker in readme_guide, f"Missing marker in feature-readme-guide.md: {marker}"
+    assert "lessons/" not in readme_guide
+
+
+def test_feature_track_reference_covers_schema_routing_and_shared_files():
+    feature_track = (SKILL_ROOT / "references/feature-track.md").read_text(encoding="utf-8")
+    for marker in [
+        "features/.manifest.json",
+        '"schema_version": 1',
+        '"track": "feature"',
+        '"skill_version": "2.12.0"',
+        "export_snapshots.py --non-git",
+        "[本专项核心]",
+        "[非本专项上下文 · 略读]",
+        "verify_feature.py",
+        "--to <commit>",
+        "Anti-Cross-Write",
+        "lesson add",
+        "feature add",
+        "<!-- USER_SUPPLEMENTS_START -->",
+        "<!-- USER_SUPPLEMENTS_END -->",
+    ]:
+        assert marker in feature_track, f"Missing marker in feature-track.md: {marker}"
+
+
+def test_v2_12_feature_vertical_track_help_and_root_readme():
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    for marker in [
+        "## Workflow 6: `feature`",
+        "## Workflow 7: `help`",
+        "references/feature-track.md",
+        "templates/feature-guide.md",
+        "templates/feature-readme-guide.md",
+        "scripts/verify_feature.py",
+        "--feature",
+        "lesson add",
+        "feature add",
+        "[本专项核心]",
+        "[非本专项上下文 · 略读]",
+        "严禁盲猜写串",
+    ]:
+        assert marker in skill, f"Missing marker in SKILL.md: {marker}"
+
+    for marker in [
+        "features/",
+        "`feature`",
+        "`help`",
+        "--feature",
+        "lesson add",
+        "feature add",
+        "verify_feature.py",
+        "--direction",
+        "--commit",
+    ]:
+        assert marker in readme, f"Missing marker in root README.md: {marker}"
+
+    assert "[v2.12.0]" in changelog
+    assert "verify_feature.py" in changelog

@@ -1,0 +1,387 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = REPO_ROOT / "skills/project-technical-mentor/scripts"
+
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from verify_feature import verify_feature  # noqa: E402
+
+
+def _write_snapshot(
+    feature_dir: Path,
+    rel_path: str,
+    *,
+    body_extra: str = "",
+    include_overview: bool = True,
+    include_segments: bool = True,
+    focus_in_prose: bool = False,
+    focus_in_fence: bool = False,
+) -> None:
+    snap_path = feature_dir / "snapshots" / f"{rel_path}.md"
+    snap_path.parent.mkdir(parents=True, exist_ok=True)
+    parts = [f"# `{rel_path}`"]
+    if include_overview:
+        parts.append("## 模块定位与核心组成\n\n- 职责说明")
+    if include_segments:
+        heading_tag = "[本专项核心] " if focus_in_prose else ""
+        parts.append(f"### 讲解 1｜{heading_tag}核心逻辑\n\n说明文本。")
+    if focus_in_fence:
+        parts.append("```python\n# [本专项核心] 仅写在代码围栏内的假标记\nVALUE = 1\n```")
+    else:
+        parts.append("```python\nVALUE = 1\n```")
+    if body_extra:
+        parts.append(body_extra)
+    snap_path.write_text("\n\n".join(parts) + "\n", encoding="utf-8")
+
+
+def test_verify_feature_passes_complete_manifest_and_split_prose(tmp_path: Path):
+    feature_dir = tmp_path / "docs/learning/features/article-translation"
+    _write_snapshot(feature_dir, "config/settings.py", focus_in_prose=True)
+    _write_snapshot(feature_dir, "articles/services/translate.py")
+
+    (feature_dir / "README.md").write_text(
+        "# 专项：文章翻译\n\n"
+        "- [config/settings.py](./snapshots/config/settings.py.md)\n"
+        "- 详见子文档 [分层拆解](./01-layer.md)\n"
+        "- `uv.lock`：锁定依赖版本。\n"
+        "- [官方文档](https://docs.djangoproject.com/)\n\n"
+        "## 7. 快照阅读顺序\n\n"
+        "| 顺序 | 文件 | 来源与阅读深度 | 联系 |\n"
+        "|---|---|---|---|\n"
+        "| 1 | [config/settings.py](./snapshots/config/settings.py.md) | `精读 · 框架骨架 + 项目定制` | 翻译配置 |\n"
+        "| 2 | [articles/services/translate.py](./snapshots/articles/services/translate.py.md) | `精读 · 项目手写` | 翻译主流程 |\n\n"
+        "<!-- USER_SUPPLEMENTS_START -->\n"
+        "<!-- USER_SUPPLEMENTS_END -->\n",
+        encoding="utf-8",
+    )
+    (feature_dir / "01-layer.md").write_text(
+        "# 分层拆解\n\n"
+        "- [articles/services/translate.py](./snapshots/articles/services/translate.py.md)\n"
+        "- `articles/prompts/translate.txt`：Tier 2 提示词模板。\n",
+        encoding="utf-8",
+    )
+
+    manifest_path = tmp_path / "docs/learning/features/.manifest.json"
+    manifest_path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "shared_files": ["config/settings.py"],
+                "features": [
+                    {
+                        "slug": "article-translation",
+                        "snapshots": [
+                            {
+                                "source": "config/settings.py",
+                                "snapshot": "features/article-translation/snapshots/config/settings.py.md",
+                                "shared": True,
+                            },
+                            {
+                                "source": "articles/services/translate.py",
+                                "snapshot": "features/article-translation/snapshots/articles/services/translate.py.md",
+                                "shared": False,
+                            },
+                        ],
+                        "explained_files": [
+                            "config/settings.py",
+                            "uv.lock",
+                            "articles/prompts/translate.txt",
+                        ],
+                    }
+                ],
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
+
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS_DIR / "verify_feature.py"),
+            str(feature_dir),
+            "--manifest",
+            str(manifest_path),
+            "--feature",
+            "article-translation",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(proc.stdout)
+    assert payload["status"] == "ok"
+    assert payload["feature_dir"] == str(feature_dir.resolve())
+    assert payload["prose_files"] == ["01-layer.md", "README.md"]
+    assert payload["tier1_checked"] == 2
+    assert payload["tier2_checked"] == 2
+    assert payload["shared_checked"] == 1
+    assert payload["missing_tier1_snapshots"] == []
+    assert payload["shallow_tier1_snapshots"] == []
+    assert payload["unmentioned_tier1"] == []
+    assert payload["unfocused_shared_snapshots"] == []
+    assert payload["unmentioned_tier2"] == []
+    assert payload["section7_missing_snapshots"] == []
+    assert payload["section7_missing_depth_labels"] == []
+    assert payload["missing_protection_markers"] == []
+    assert payload["broken_links"] == []
+
+
+def test_verify_feature_flags_unfocused_shared_snapshot_even_if_marker_in_code_fence(
+    tmp_path: Path,
+):
+    feature_dir = tmp_path / "features/auth-flow"
+    _write_snapshot(
+        feature_dir,
+        "config/settings.py",
+        focus_in_prose=False,
+        focus_in_fence=True,
+    )
+    (feature_dir / "README.md").write_text(
+        "# Auth Flow\n\n"
+        "- [config/settings.py](./snapshots/config/settings.py.md)\n\n"
+        "<!-- USER_SUPPLEMENTS_START -->\n"
+        "<!-- USER_SUPPLEMENTS_END -->\n",
+        encoding="utf-8",
+    )
+
+    result = verify_feature(
+        feature_dir,
+        tier1_files=["config/settings.py"],
+        shared_files=["config/settings.py"],
+    )
+    assert result["status"] == "failed"
+    assert result["shared_checked"] == 1
+    assert result["unfocused_shared_snapshots"] == ["config/settings.py"]
+
+    # Adding the marker outside code fences should resolve the failure
+    _write_snapshot(
+        feature_dir,
+        "config/settings.py",
+        focus_in_prose=True,
+        focus_in_fence=False,
+    )
+    fixed = verify_feature(
+        feature_dir,
+        tier1_files=["config/settings.py"],
+        shared_files=["config/settings.py"],
+    )
+    assert fixed["status"] == "ok", fixed
+    assert fixed["unfocused_shared_snapshots"] == []
+
+
+def test_verify_feature_flags_missing_tier1_shallow_snapshot_and_unmentioned_tier2(
+    tmp_path: Path,
+):
+    feature_dir = tmp_path / "features/llm-pipeline"
+    _write_snapshot(
+        feature_dir,
+        "llm/client.py",
+        include_overview=False,
+        include_segments=False,
+    )
+    (feature_dir / "README.md").write_text(
+        "# LLM Pipeline\n\n"
+        "- [llm/client.py](./snapshots/llm/client.py.md)\n"
+        "- `static/articles/js/*.js` 通配符隐藏路径\n\n"
+        "<!-- USER_SUPPLEMENTS_START -->\n"
+        "<!-- USER_SUPPLEMENTS_END -->\n",
+        encoding="utf-8",
+    )
+
+    result = verify_feature(
+        feature_dir,
+        tier1_files=["llm/client.py", "llm/crypto.py"],
+        tier2_files=["static/articles/js/article_slug_tools.js"],
+    )
+    assert result["status"] == "failed"
+    assert result["missing_tier1_snapshots"] == ["llm/crypto.py"]
+    assert result["shallow_tier1_snapshots"] == [
+        {
+            "source": "llm/client.py",
+            "has_module_overview": False,
+            "has_segment_explanations": False,
+        }
+    ]
+    assert result["unmentioned_tier1"] == ["llm/crypto.py"]
+    assert result["unmentioned_tier2"] == ["static/articles/js/article_slug_tools.js"]
+
+
+def test_verify_feature_flags_section7_depth_broken_links_and_missing_protection_markers(
+    tmp_path: Path,
+):
+    feature_dir = tmp_path / "features/search"
+    _write_snapshot(feature_dir, "search/indexer.py")
+    _write_snapshot(feature_dir, "search/query.py")
+
+    (feature_dir / "README.md").write_text(
+        "# Search\n\n"
+        "- [search/indexer.py](./snapshots/search/indexer.py.md)\n"
+        "- [search/query.py](./snapshots/search/query.py.md)\n"
+        "- [坏链接](./snapshots/does-not-exist.md)\n"
+        "- `行内代码里的链接 [ignored](./nope.md)`\n"
+        "```markdown\n[围栏里的链接](./also-ignored.md)\n```\n\n"
+        "## 7. 快照阅读顺序\n\n"
+        "| 顺序 | 文件 | 来源与阅读深度 | 联系 |\n"
+        "|---|---|---|---|\n"
+        "| 1 | [search/indexer.py](./snapshots/search/indexer.py.md) | 精读（非标准标签） | 索引 |\n\n"
+        "<!-- USER_SUPPLEMENTS_START -->\n",
+        encoding="utf-8",
+    )
+
+    result = verify_feature(
+        feature_dir,
+        tier1_files=["search/indexer.py", "search/query.py"],
+    )
+    assert result["status"] == "failed"
+    assert result["section7_missing_snapshots"] == ["search/query.py"]
+    assert len(result["section7_missing_depth_labels"]) == 1
+    assert result["missing_protection_markers"] == ["<!-- USER_SUPPLEMENTS_END -->"]
+    assert len(result["broken_links"]) == 1
+    assert result["broken_links"][0]["target"] == "./snapshots/does-not-exist.md"
+
+    # When README.md is missing entirely, both protection markers are reported missing
+    (feature_dir / "README.md").unlink()
+    no_readme = verify_feature(
+        feature_dir,
+        tier1_files=["search/indexer.py", "search/query.py"],
+    )
+    assert no_readme["status"] == "failed"
+    assert no_readme["missing_protection_markers"] == [
+        "<!-- USER_SUPPLEMENTS_START -->",
+        "<!-- USER_SUPPLEMENTS_END -->",
+    ]
+
+
+def test_verify_feature_normalizes_windows_paths_and_handles_invalid_manifest_cli(
+    tmp_path: Path,
+):
+    feature_dir = tmp_path / "features/win-norm"
+    _write_snapshot(feature_dir, "config/settings.py", focus_in_prose=True)
+    (feature_dir / "README.md").write_text(
+        "# Win Norm\n\n"
+        "- [config/settings.py](./snapshots/config/settings.py.md)\n"
+        "- `uv.lock`\n\n"
+        "<!-- USER_SUPPLEMENTS_START -->\n"
+        "<!-- USER_SUPPLEMENTS_END -->\n",
+        encoding="utf-8",
+    )
+
+    result = verify_feature(
+        feature_dir,
+        tier1_files=[".\\config\\settings.py/"],
+        tier2_files=[".\\uv.lock"],
+        shared_files=["config\\settings.py"],
+    )
+    assert result["status"] == "ok", result
+    assert result["shared_checked"] == 1
+
+    script = str(SCRIPTS_DIR / "verify_feature.py")
+
+    # 1) --manifest without --feature
+    dummy_manifest = tmp_path / ".manifest.json"
+    dummy_manifest.write_text('{"features": []}', encoding="utf-8")
+    p1 = subprocess.run(
+        [sys.executable, script, str(feature_dir), "--manifest", str(dummy_manifest)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert p1.returncode == 1
+    assert p1.stderr.strip() != ""
+    assert "Traceback" not in p1.stderr
+
+    # 2) --manifest missing file
+    p2 = subprocess.run(
+        [
+            sys.executable,
+            script,
+            str(feature_dir),
+            "--manifest",
+            str(tmp_path / "missing.json"),
+            "--feature",
+            "win-norm",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert p2.returncode == 1
+    assert p2.stderr.strip() != ""
+    assert "Traceback" not in p2.stderr
+
+    # 3) --manifest malformed JSON
+    bad_json = tmp_path / "bad.json"
+    bad_json.write_text("{not valid json", encoding="utf-8")
+    p3 = subprocess.run(
+        [
+            sys.executable,
+            script,
+            str(feature_dir),
+            "--manifest",
+            str(bad_json),
+            "--feature",
+            "win-norm",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert p3.returncode == 1
+    assert p3.stderr.strip() != ""
+    assert "Traceback" not in p3.stderr
+
+    # 4) --feature not found in features[]
+    p4 = subprocess.run(
+        [
+            sys.executable,
+            script,
+            str(feature_dir),
+            "--manifest",
+            str(dummy_manifest),
+            "--feature",
+            "non-existent",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert p4.returncode == 1
+    assert p4.stderr.strip() != ""
+    assert "Traceback" not in p4.stderr
+
+    # 5) Non-existent feature_dir
+    p5 = subprocess.run(
+        [sys.executable, script, str(tmp_path / "missing-dir")],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert p5.returncode == 1
+    assert p5.stderr.strip() != ""
+    assert "Traceback" not in p5.stderr
+
+    # 6) Valid feature_dir with failing verification exits 1 with JSON stdout
+    p6 = subprocess.run(
+        [sys.executable, script, str(feature_dir), "--tier1", "missing/file.py"],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert p6.returncode == 1
+    fail_payload = json.loads(p6.stdout)
+    assert fail_payload["status"] == "failed"
+    assert fail_payload["missing_tier1_snapshots"] == ["missing/file.py"]

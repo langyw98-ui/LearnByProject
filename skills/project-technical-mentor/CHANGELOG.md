@@ -4,6 +4,27 @@
 
 ---
 
+## [v2.12.0] - 2026-12-21 — 平行功能纵向专项路线（`feature`）、共享文件焦点精读与 `help` 速查
+
+### 设计动机
+- 时间线课程路线（`lessons/`）擅长按 Git 提交阶段从 0 到 1 演进，但一个完整业务功能（如跨多阶段引入的文章多语言与大模型自动翻译）往往分散在 M0、M1、M1.5 等多课中。读者希望随时基于最新 `HEAD`（或指定 Commit），无需先跑 `init`，就能纵向搞懂单个功能从底层基础设施到前端交互的完整实现。
+- 真实代码库中大量关键文件（如 `settings.py`、`urls.py`、共享 `models.py`/`service.py`、`wagtail_hooks.py`）同时承载多个功能，需要既保留源码逐字节保真、又在讲解层突出本专项焦点的机制，同时防止双轨维护命令（`add`/`supplement`/`refresh`）互相写串。
+
+### 核心变更
+- **新增平行功能纵向专项路线（`SKILL.md` Workflow 6、`references/feature-track.md`、`templates/feature-guide.md`、`templates/feature-readme-guide.md`）**：
+  - 独立目录与元数据：`features/<feature-slug>/`、`features/README.md` 与 `features/.manifest.json`（Feature Manifest Schema v1，`"track": "feature"`），与时间线 `lessons/` + `.manifest.json` 物理与元数据双隔离、互不引用，仅共享 `RESOURCES.md`。
+  - 锚定 `HEAD` 或 `--commit <sha>`（非 Git 支持 `export_snapshots.py --non-git`），采用「**第 2 节用户视角全景定锚 + 第 5 节默认 `--direction bottom-up` 自底向上逐层拆解**（可选 `--direction top-down`）」的 9 节结构。
+- **共享文件“源码保真 + 焦点精读”规范**：
+  - Tier 1 共享文件仍导出完整源文件并通过 `export_snapshots.py --verify` 逐字节校验；顶部 `## 模块定位与核心组成` 声明本专项聚焦段落，围栏外分段标题用 `### 讲解 N｜[本专项核心] <主题>` 展开四类必讲点，其余段落用 `### 讲解 N｜[非本专项上下文 · 略读] <主题>` 仅 1~2 句交代背景。
+- **双轨对称别名与防呆路由（Anti-Cross-Write Gate）**：
+  - 确立 `lesson add|supplement|refresh` 与 `feature add|supplement|refresh`（及 `--lesson` / `--feature` / `--feature-global` / `--all-features`）对称别名，支持 `refresh --feature <slug> [--to <commit>]` 升级专项代码锚点；确立「显式作用域优先 → 单轨存在自动路由 → 双轨并存歧义单句确认、严禁盲猜写串」路由门禁。
+- **确定性校验门禁 `scripts/verify_feature.py`**：
+  - 新增纯标准库脚本 `scripts/verify_feature.py`，校验 Tier 1 快照完整性与引用、共享文件 `[本专项核心]` 标注、Tier 2 精确点名、第 7 节三档阅读深度、`USER_SUPPLEMENTS` 受保护区与相对路径零断链。
+- **内置 `help` 命令与仓库根 `README.md` 全面完善（`SKILL.md` Workflow 7、`README.md`）**：
+  - 新增只读零副作用 `help`（支持 `help feature` / `help timeline` / `help <command>`），并更新根 `README.md` 补充双轨对比、7 条命令与参数速查、双轨结构预览及防呆路由说明。
+
+---
+
 ## [v2.11.0] - 2026-12-20 — `[M]/[R]/[D]` 变更全自动校验门禁与可选基线/设计文档动因溯源
 
 ### 设计动机
