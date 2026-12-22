@@ -37,6 +37,8 @@ _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _INLINE_CODE_RE = re.compile(r"`[^`]*`")
 _SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 _FOCUS_MARKER = "[本专项核心]"
+_FILE_SUMMARY_RE = re.compile(r"^##\s+.*(总结|小结)", re.MULTILINE)
+DEFAULT_MAX_CODE_BLOCK_LINES = 60
 _VALID_DEPTH_LABELS = (
     "略读 · 框架样板 / 工具生成",
     "精读 · 框架骨架 + 项目定制",
@@ -74,6 +76,48 @@ def _iter_non_fenced_lines(text: str) -> list[tuple[int, str]]:
                 fence_char = None
                 fence_len = 0
     return result
+
+
+def _find_oversized_code_blocks(
+    text: str, *, source: str, max_lines: int = DEFAULT_MAX_CODE_BLOCK_LINES
+) -> list[dict[str, Any]]:
+    """Find fenced code blocks exceeding `max_lines`, exempting skim (`略读`) sections."""
+    oversized: list[dict[str, Any]] = []
+    fence_char: str | None = None
+    fence_len = 0
+    block_start = 0
+    block_lines = 0
+    current_section_is_skim = False
+
+    for idx, line in enumerate(text.splitlines(), start=1):
+        stripped = line.lstrip()
+        if fence_char is None:
+            if stripped.startswith("## ") and not stripped.startswith("### "):
+                current_section_is_skim = False
+            elif stripped.startswith("### "):
+                current_section_is_skim = "略读" in stripped
+            match = re.match(r"^(`{3,}|~{3,})", stripped)
+            if match:
+                fence_char = match.group(1)[0]
+                fence_len = len(match.group(1))
+                block_start = idx
+                block_lines = 0
+        else:
+            if re.match(rf"^{re.escape(fence_char)}{{{fence_len},}}\s*$", stripped):
+                if not current_section_is_skim and block_lines > max_lines:
+                    oversized.append(
+                        {
+                            "source": source,
+                            "line": block_start,
+                            "line_count": block_lines,
+                            "max_lines": max_lines,
+                        }
+                    )
+                fence_char = None
+                fence_len = 0
+            else:
+                block_lines += 1
+    return oversized
 
 
 def _find_broken_links(feature_dir: Path) -> list[dict[str, Any]]:
@@ -245,6 +289,7 @@ def verify_feature(
     tier1_files: list[str] | None = None,
     tier2_files: list[str] | None = None,
     shared_files: list[str] | None = None,
+    max_block_lines: int = DEFAULT_MAX_CODE_BLOCK_LINES,
 ) -> dict[str, Any]:
     """Verify Tier 1/Tier 2 coverage, shared focus markers, Section 7 depth, protection markers, and links."""
     root = feature_dir.resolve()
@@ -270,6 +315,7 @@ def verify_feature(
 
     missing_tier1_snapshots: list[str] = []
     shallow_tier1_snapshots: list[dict[str, Any]] = []
+    oversized_code_blocks: list[dict[str, Any]] = []
     unmentioned_tier1: list[str] = []
     snapshot_non_fenced: dict[str, str] = {}
 
@@ -283,14 +329,21 @@ def verify_feature(
             snapshot_non_fenced[rel] = non_fenced
             has_overview = "## 模块定位与核心组成" in non_fenced
             has_segments = bool(re.search(r"^### 讲解", non_fenced, re.MULTILINE))
-            if not has_overview or not has_segments:
+            has_summary = bool(_FILE_SUMMARY_RE.search(non_fenced))
+            if not has_overview or not has_segments or not has_summary:
                 shallow_tier1_snapshots.append(
                     {
                         "source": rel,
                         "has_module_overview": has_overview,
                         "has_segment_explanations": has_segments,
+                        "has_file_summary": has_summary,
                     }
                 )
+            oversized_code_blocks.extend(
+                _find_oversized_code_blocks(
+                    snap_text, source=rel, max_lines=max_block_lines
+                )
+            )
         if rel not in prose_corpus and f"snapshots/{rel}.md" not in prose_corpus:
             unmentioned_tier1.append(rel)
 
@@ -318,6 +371,7 @@ def verify_feature(
         [
             missing_tier1_snapshots,
             shallow_tier1_snapshots,
+            oversized_code_blocks,
             unmentioned_tier1,
             unfocused_shared_snapshots,
             unmentioned_tier2,
@@ -337,6 +391,7 @@ def verify_feature(
         "shared_checked": shared_checked,
         "missing_tier1_snapshots": missing_tier1_snapshots,
         "shallow_tier1_snapshots": shallow_tier1_snapshots,
+        "oversized_code_blocks": oversized_code_blocks,
         "unmentioned_tier1": unmentioned_tier1,
         "unfocused_shared_snapshots": unfocused_shared_snapshots,
         "unmentioned_tier2": unmentioned_tier2,
@@ -391,6 +446,12 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Feature slug when using --manifest",
     )
+    parser.add_argument(
+        "--max-block-lines",
+        type=int,
+        default=DEFAULT_MAX_CODE_BLOCK_LINES,
+        help="Max allowed lines per non-skim code fence in Tier 1 snapshots (default: 60)",
+    )
     args = parser.parse_args(argv)
 
     if not args.feature_dir.exists() or not args.feature_dir.is_dir():
@@ -425,6 +486,7 @@ def main(argv: list[str] | None = None) -> int:
         tier1_files=tier1,
         tier2_files=tier2,
         shared_files=shared,
+        max_block_lines=args.max_block_lines,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result["status"] == "ok" else 1

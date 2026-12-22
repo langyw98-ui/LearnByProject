@@ -67,7 +67,8 @@ def _write_valid_lesson(lesson_dir: Path) -> None:
         "# `config/settings.py`\n\n"
         "## 模块定位与核心组成\n\n- 职责说明\n\n"
         "### 讲解 1｜配置读取\n\n"
-        "```python\nDEBUG = False\n```\n",
+        "```python\nDEBUG = False\n```\n\n"
+        "## 本文件总结\n\n- 总结配置入口与安全边界。\n",
         encoding="utf-8",
     )
     (lesson_dir / "README.md").write_text(
@@ -93,6 +94,7 @@ def test_verify_lesson_passes_when_coverage_and_links_are_valid(tmp_path: Path):
     assert result["shallow_tier1_snapshots"] == []
     assert result["unmentioned_tier1"] == []
     assert result["unmentioned_tier2"] == []
+    assert result["oversized_code_blocks"] == []
     assert result["broken_links"] == []
 
 
@@ -235,7 +237,8 @@ def test_verify_lesson_enforces_git_changes_deleted_renamed_modified_and_section
         "# `config/settings.py`\n\n"
         "## 模块定位与核心组成\n\n- 本课新增多语言配置（沿用第 1 课基础校验）\n\n"
         "### 讲解 1｜[本课改动] 配置\n\n"
-        "```python\nDEBUG = False\n```\n",
+        "```python\nDEBUG = False\n```\n\n"
+        "## 本文件总结\n\n- 总结本课新增配置项。\n",
         encoding="utf-8",
     )
     (lesson_dir / "README.md").write_text(
@@ -258,3 +261,55 @@ def test_verify_lesson_enforces_git_changes_deleted_renamed_modified_and_section
         prior_lesson_files={"config/settings.py", "deploy/nginx.conf", "docs/deployment.md"},
     )
     assert fixed["status"] == "ok", fixed
+
+
+def test_verify_lesson_enforces_file_summary_and_oversized_code_blocks(tmp_path: Path):
+    lesson_dir = tmp_path / "lessons/04-zong-fen-zong"
+    snap_dir = lesson_dir / "snapshots/llm"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    long_block = "\n".join(f"x_{i} = {i}" for i in range(65))
+    # Missing file summary AND contains an oversized (>60 lines) code block
+    (snap_dir / "client.py.md").write_text(
+        "# `llm/client.py`\n\n"
+        "## 模块定位与核心组成\n\n- 客户端模块\n\n"
+        "### 讲解 1｜核心调用\n\n"
+        f"```python\n{long_block}\n```\n",
+        encoding="utf-8",
+    )
+    (lesson_dir / "README.md").write_text(
+        "# Lesson 4\n\n- [llm/client.py](./snapshots/llm/client.py.md)\n",
+        encoding="utf-8",
+    )
+
+    failed = verify_lesson(lesson_dir, tier1_files=["llm/client.py"])
+    assert failed["status"] == "failed"
+    assert failed["shallow_tier1_snapshots"] == [
+        {
+            "source": "llm/client.py",
+            "has_module_overview": True,
+            "has_segment_explanations": True,
+            "has_file_summary": False,
+        }
+    ]
+    assert len(failed["oversized_code_blocks"]) == 1
+    assert failed["oversized_code_blocks"][0]["source"] == "llm/client.py"
+    assert failed["oversized_code_blocks"][0]["line_count"] == 65
+    assert failed["oversized_code_blocks"][0]["max_lines"] == 60
+
+    # Split into two <=60-line blocks + add file summary -> passes
+    part1 = "\n".join(f"x_{i} = {i}" for i in range(35))
+    part2 = "\n".join(f"x_{i} = {i}" for i in range(35, 65))
+    (snap_dir / "client.py.md").write_text(
+        "# `llm/client.py`\n\n"
+        "## 模块定位与核心组成\n\n- 客户端模块\n\n"
+        "### 讲解 1｜核心调用\n\n"
+        "#### 1.1 `part_a()`\n\n"
+        f"```python\n{part1}\n```\n\n"
+        "#### 1.2 `part_b()`\n\n"
+        f"```python\n{part2}\n```\n\n"
+        "## 本文件总结\n\n- 收束调用闭环。\n",
+        encoding="utf-8",
+    )
+    passed = verify_lesson(lesson_dir, tier1_files=["llm/client.py"])
+    assert passed["status"] == "ok", passed
+    assert passed["oversized_code_blocks"] == []

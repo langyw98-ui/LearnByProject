@@ -14,7 +14,7 @@
   After adding Markdown explanations outside source fences, repeat the command with `--verify`: it reads existing snapshots and compares the ordered concatenation of all code fences with the target commit. An existing matching snapshot is retained without rewriting its explanations; a mismatch or missing snapshot fails. Files without a terminal newline or valid UTF-8 are listed in `skipped` because a standard fenced block cannot preserve their exact bytes; verification exits nonzero when any file is skipped.
 - **Coverage, Git-change & broken-link verification (`init`, `lesson`, `add`, `refresh`)**:
   `python3 <skill_dir>/scripts/verify_lesson.py <lesson_dir> --manifest <path/to/.manifest.json> --lesson <id_or_number> [--repo <repo_path>]` (or `--tier1 ... --tier2 ...`)
-  Verifies that: (1) every Tier 1 file (`snapshots[].source`) has an annotated snapshot (`## 模块定位与核心组成` + `### 讲解`), prose mention, and Section 7 entry with a valid 3-tier reading-depth label; (2) every Tier 2 file (`explained_files`) is explicitly named by exact path in lesson prose; (3) when `--repo` is provided, every Git deploy/build/ops `[A]`/`[M]`/`[R]` change in `from_commit..to_commit` is covered (`uncovered_git_changes`), every deleted deploy file (`[D]`) and renamed `old_path` (`[R]`) is explicitly mentioned in prose (`unmentioned_deleted_files`, `unmentioned_renamed_old_paths`), and recurring `[M]` Tier 1 snapshots include incremental markers (`unmarked_modified_snapshots`); and (4) zero relative Markdown links inside `<lesson_dir>` are broken. Exits nonzero on any failure.
+  Verifies that: (1) every Tier 1 file (`snapshots[].source`) has an annotated snapshot (`## 模块定位与核心组成` + `### 讲解` + `## 本文件总结`), no non-skim code fence exceeding 60 lines (`oversized_code_blocks`), prose mention, and Section 7 entry with a valid 3-tier reading-depth label; (2) every Tier 2 file (`explained_files`) is explicitly named by exact path in lesson prose; (3) when `--repo` is provided, every Git deploy/build/ops `[A]`/`[M]`/`[R]` change in `from_commit..to_commit` is covered (`uncovered_git_changes`), every deleted deploy file (`[D]`) and renamed `old_path` (`[R]`) is explicitly mentioned in prose (`unmentioned_deleted_files`, `unmentioned_renamed_old_paths`), and recurring `[M]` Tier 1 snapshots include incremental markers (`unmarked_modified_snapshots`); and (4) zero relative Markdown links inside `<lesson_dir>` are broken. Exits nonzero on any failure.
 - **No-Python fallback**: If `python3` is unavailable, inspect manifests directly and run `git status --porcelain`, `git diff --name-only <last_commit>..<to>`, `git log --oneline <last_commit>..<to>`, and `git show <commit>:<path>`.
 
 ## 2. `.manifest.json` Schema v2 (Lesson-Driven)
@@ -24,7 +24,7 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
 ```json
 {
   "schema_version": 2,
-  "skill_version": "2.11.0",
+  "skill_version": "2.13.0",
   "output_dir": "docs/learning",
   "repo_root": ".",
   "git_enabled": true,
@@ -36,7 +36,7 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
       "id": "01-project-skeleton-and-deployment",
       "number": 1,
       "title": "第 1 课：项目骨架与容器化部署",
-      "template_version": "2.11.0",
+      "template_version": "2.13.0",
       "doc_path": "lessons/01-project-skeleton-and-deployment/README.md",
       "snapshot_dir": "lessons/01-project-skeleton-and-deployment/snapshots",
       "from_commit": null,
@@ -86,7 +86,7 @@ Stored at `<output_dir>/.manifest.json` (default `docs/learning/.manifest.json`)
 ```
 
 ### Field Rules
-- **`skill_version` & `lessons[].template_version`**: Records the Skill version (e.g., `"2.11.0"`) under which the curriculum and each lesson were generated or last refreshed. Legacy manifests without these fields are automatically audited against the latest Skill rules during `refresh`.
+- **`skill_version` & `lessons[].template_version`**: Records the Skill version (e.g., `"2.13.0"`) under which the curriculum and each lesson were generated or last refreshed. Legacy manifests without these fields are automatically audited against the latest Skill rules during `refresh`.
 - **`lessons[].explained_files` (Tier 2 coverage ledger)**: Lists repo-relative POSIX paths of Tier 2 build/deploy/runtime/ops files explained in lesson prose without an exported snapshot (e.g., `uv.lock`, lightweight templates/JS/views, operational runbooks). Used alongside `snapshots` by `scripts/verify_lesson.py` to enforce zero silent drops.
 - **`excluded_technologies`**: Technologies the user crossed out during a checkpoint. Future `lesson` runs **must respect** this list and never re-propose excluded technologies unless the user explicitly runs `add`.
 - **`origin`**: `"detected"` for auto-discovered technologies; `"user_added"` when added via `add`. If a user adds a previously excluded technology, remove its slug from `excluded_technologies`.

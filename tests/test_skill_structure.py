@@ -310,7 +310,7 @@ def test_v2_11_git_change_closure_and_optional_baseline_docs_rules():
     assert "不将设计文档设为必需" in skill
     assert "不将设计文档设为必需" in style
     assert "never required" in grounding
-    assert "2.11.0" in manifest
+    assert '"skill_version":' in manifest
     assert "[v2.11.0]" in changelog
 
 
@@ -370,7 +370,7 @@ def test_feature_track_reference_covers_schema_routing_and_shared_files():
         "features/.manifest.json",
         '"schema_version": 1',
         '"track": "feature"',
-        '"skill_version": "2.12.0"',
+        '"skill_version": "2.13.0"',
         "export_snapshots.py --non-git",
         "[本专项核心]",
         "[非本专项上下文 · 略读]",
@@ -421,3 +421,36 @@ def test_v2_12_feature_vertical_track_help_and_root_readme():
 
     assert "[v2.12.0]" in changelog
     assert "verify_feature.py" in changelog
+
+
+def test_v2_13_zong_fen_zong_and_complex_function_explanation_rules():
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    grounding = (SKILL_ROOT / "references/source-grounding-and-commits.md").read_text(encoding="utf-8")
+    style = (SKILL_ROOT / "references/teaching-style.md").read_text(encoding="utf-8")
+    feature_track = (SKILL_ROOT / "references/feature-track.md").read_text(encoding="utf-8")
+    manifest = (SKILL_ROOT / "references/manifest-and-incremental.md").read_text(encoding="utf-8")
+    lesson_guide = (SKILL_ROOT / "templates/lesson-guide.md").read_text(encoding="utf-8")
+    feature_guide = (SKILL_ROOT / "templates/feature-guide.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    for text in (skill, grounding, style, feature_track, lesson_guide, feature_guide, readme):
+        assert "总-分-总" in text
+        assert "本文件总结" in text
+
+    for marker in [
+        "方案 C",
+        "不使用 Mermaid 流程图",
+        "60 行",
+        "本模块小结",
+        "函数小结",
+        "oversized_code_blocks",
+    ]:
+        assert marker in grounding, f"Missing marker in source-grounding-and-commits.md: {marker}"
+
+    assert "2.13.0" in manifest
+    assert "oversized_code_blocks" in manifest
+    assert "oversized_code_blocks" in feature_track
+    assert "本模块小结" in lesson_guide
+    assert "本层小结" in feature_guide
+    assert "[v2.13.0]" in changelog

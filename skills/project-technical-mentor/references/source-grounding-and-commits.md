@@ -16,9 +16,22 @@ Every reference to the target repository's code must be grounded in actual files
 Because source files evolve across milestones, citing only live workspace paths causes beginners to get lost when later commits rewrite or expand those files. Each lesson therefore keeps an independent, read-only copy of its core source files:
 
 - **How to export**: Always use `scripts/export_snapshots.py` (which uses `git show <commit>:<path>`) rather than hand-copying code into Markdown. This guarantees exact fidelity and avoids transcription errors.
-- **讲解层（快照承担代码精读职责）**：导出源码后，在代码围栏之外按「顶部模块总览 + 分段精读」组织讲解，不伪装成原源码注释；生成器只负责抽取源码，不凭源码自动臆造解释。
-  - **顶部必含 `## 模块定位与核心组成`**：在 `### 讲解 1` 之前，用 2~4 句话交代：① 本文件在项目链路中的整体职责；② 为什么要拆成这个独立文件/模块（或为何由本文件承载该配置）；③ 本文件定义的核心类/函数/配置段清单，让读者进入代码前先建立全局地图。
-  - **强制分段门槛**：凡是**超过 25 行**或**包含 2 个及以上独立职责块**的文件（如配置汇总、Compose 编排、数据迁移、部署脚本），**必须**按逻辑块拆成多个代码围栏，每块配对应的 `### 讲解 N｜<主题>`；**禁止**在文件顶部写一段 3~4 行摘要后把整份多职责文件原封不动倾倒在一个大代码块里。25 行以内且职责单一的短文件可保持单段代码，但仍须保留顶部模块定位并讲清其中的非显而易见写法。
+- **讲解层（快照承担代码精读职责，三层「总-分-总」结构）**：导出源码后，在代码围栏之外按「**总-分-总**」组织讲解，不伪装成原源码注释；生成器只负责抽取源码，不凭源码自动臆造解释。
+  - **第一层：文件级「总-分-总」**：
+    1. **顶部必含 `## 模块定位与核心组成`（总）**：在 `### 讲解 1` 之前，用 2~4 句话交代：① 本文件在项目链路中的整体职责；② 为什么要拆成这个独立文件/模块（或为何由本文件承载该配置）；③ 本文件定义的核心类/函数/配置段清单及协作关系，让读者进入代码前先建立全局地图。
+    2. **中段按职责模块拆 `### 讲解 N｜<主题>`（分）**：将文件按业务或配置职责拆分为若干讲解模块。
+    3. **末尾必含 `## 本文件总结`（总）**：在最后一个代码围栏之后，用 2~4 句话回扣本文件核心执行链路、最关键的设计取舍/风险提示以及与上下游文件的契约衔接，禁止在最后一个代码块后戛然而止。
+  - **第二层：模块级「总-分-总」与函数级拆分**：
+    - 凡是**超过 25 行**或**包含 2 个及以上独立职责块/函数**的文件，**必须**拆成多个代码围栏，**严禁**在 `### 讲解 N` 顶部集中写几行总述后把 3~10 个函数原封不动塞进一个 60~300+ 行的大代码块里（单块代码围栏默认不得超过 **60 行**，共享文件 `[非本专项上下文 · 略读]` 块除外）。
+    - 每个多函数/多配置段的 `### 讲解 N｜<主题>` 内部，同样遵循「**模块总览（总）→ 按函数/方法（或独立配置段/模板区块）拆出 `#### N.M` 紧贴代码精读（分）→ 本模块小结（总）**」：
+      - **模块总览（总）**：先说明本模块解决什么问题、包含哪些类/函数及它们之间的协作顺序；
+      - **贴近代码的「分」讲解（按方案 C 三档复杂度分级）**：
+        1. **简单辅助函数（≤ 15~20 行、职责直白）**：允许将紧密关联的 1~3 个短 helper 合并为同一 `#### N.M` 小节，但须紧贴代码逐个点明职责，避免机械碎片化；
+        2. **常规业务函数（约 20~50 行、单一职责）**：独立 `#### N.M \`<func>()\`` 小节，采用「职责与必讲要点 → 完整函数代码围栏 → 必要时 1 句收束」；
+        3. **复杂业务函数（> 50 行，或含 ≥ 3 个明显业务阶段 / 重试状态机 / 多路降级分支）**：启用**第三层：函数级「总-分-总」**——① **函数总览（总）**：用**纯文字**写清输入/输出契约、关键状态变量与编号执行主线（如 `1. 前置校验 → 2. 降级重试 → 3. 解析校验与自纠错`；**不使用 Mermaid 流程图**，以免破坏快照围栏源码保真）；② **按业务阶段分段贴近代码精读（分）**：将函数体按逻辑阶段拆成 2~4 个紧邻代码围栏（每段 ≤ 60 行），每段代码前紧贴讲解该阶段的业务意图、分支决策、异常/降级路径与边界条件（按顺序拼接仍与原文件逐字节一致）；③ **函数小结（总）**：用 1~2 句总结该函数对调用方的承诺（返回值/异常/副作用）及已知风险或改进点。
+      - **非函数型文件适配**（如 `settings.py`、`compose.yaml`、`nginx.conf`、HTML 模板、Dockerfile）：以独立配置段、指令块或模板区块作为 `### 讲解 N` / `#### N.M` 的“分”单元，同样落实“总览 → 贴近代码分段精读 → 小结/总结”。
+      - **本模块小结（总）**：多 `####` 拆分的 `### 讲解 N` 末尾用 1~2 句收束本模块内各函数/配置段的数据流闭环与核心要点。
+    - 25 行以内且职责单一的短文件可保持单段代码，不强拆无意义的 `####`，但仍须保留顶部 `## 模块定位与核心组成`、核心写法说明与末尾 `## 本文件总结`。
   - **四类必讲点**（代码段中出现以下内容时必须拆开讲透）：
     1. **涉及的类/模块、核心语法与框架插槽归属**：
        - **类与模块就地说明**：凡代码段**首次出现**外部基类、组件、校验器、工具类或标准库模块（如 `TitleColumn`、`BaseButton`、`URLValidator`、`DecimalField`、`BeautifulSoup`、`ClassVar`、`lru_cache` 等），须用「**涉及的类/模块**」条目就地说明它们**是什么、基本功能与为何在此使用**，避免读者边看代码边猜测或来回翻 README；凡代码段定义了自定义类，必须先点明**该类的职责定位与抽象动机（为什么拆出这个类）**。
@@ -29,8 +42,8 @@ Because source files evolve across milestones, citing only live workspace paths 
   - **克制边界（不逐行翻译）**：不逐行解释普通 `import`、自解释变量赋值或纯样板代码。
   - **跨课复现 `[M]` 快照的增量标记**：当某文件在前序课次已讲过、本课因 `[M]` 改动重新导出完整快照时，须在顶部模块总览或小节标题中显式标注本课增量与前课沿用边界（如 `### 讲解 2｜[本课新增] ...`、`[本课改动]`、`[沿用第 1 课]`），避免读者重读旧代码而找不到本阶段改动。
   - **正反范例对照**：
-    - ❌ **过浅（禁止）**：在 60 行 `settings.py` 顶部只写「前半部分校验环境变量，中间配置 app，末尾配置安全项」，下面贴一个 60 行未分段的代码块。
-    - ✅ **合格（分段精读）**：将 `settings.py` 按职责拆成「`### 讲解 1｜环境变量与 Host/Origin 校验`」「`### 讲解 2｜数据库连接配置`」「`### 讲解 3｜应用注册、中间件与模板配置`」「`### 讲解 4｜HTTPS 安全头与反向代理契约`」四组“讲解 + 对应代码围栏”，逐段讲清上述四类必讲点，且四段围栏顺序拼接后与原文件逐字节一致。
+    - ❌ **过浅 / 讲解脱离代码（禁止）**：在 200 行 `service.py` 的 `### 讲解 2` 顶部集中写 3 条概括，下面把 5 个函数（180 行）塞进一个大代码块，且文件末尾直接结束无总结。
+    - ✅ **合格（三层总-分-总 + 函数级贴近代码精读）**：顶部 `## 模块定位与核心组成` 先建地图 → `### 讲解 2` 先写模块总览 → 拆出 `#### 2.1`（紧密关联的 2 个短 helper）、`#### 2.2`（常规函数）与 `#### 2.3`（复杂核心函数：先纯文字编号主线，再按 3 个业务阶段拆 3 个紧邻围栏逐段精读，末尾写函数小结）→ 写「**本模块小结**」→ 文件末尾写 `## 本文件总结`，且全部源码围栏顺序拼接后与原文件逐字节一致。
 - **保真检查**：抽取快照中全部代码围栏的内容，按顺序拼接后必须与目标 commit 文件内容一致；Markdown 标题、导航和讲解不参与比对。完成讲解后用原导出参数加 `--verify` 检查。已存在且源码一致的快照保留讲解；源码不一致时导出器报错，不自动覆盖。没有末尾换行的文本文件不能无损放入标准 Markdown 围栏，导出器会明确跳过，需另行处理并标注限制。
 - **What to include (Build / Deploy / Runtime / Ops Scope & Tiered Coverage)**:
   - **In-scope (must be covered at Tier 1 or Tier 2 — zero silent drops)**:
@@ -40,7 +53,7 @@ Because source files evolve across milestones, citing only live workspace paths 
   - **Tier 1 (export read-only snapshot + segmented deep-dive)**: Core business modules, framework extension points, key build/orchestration configs, core deployment & ops scripts, core prompt contracts, and complex frontend JS (or any Tier 2 code file > ~40 lines with non-trivial logic).
   - **Tier 2 (exact-path prose explanation, snapshot optional)**: Build lockfiles, lightweight views/forms/exceptions, small-to-medium templates/CSS/helper scripts, non-core prompts, operational runbooks, and localized `[M]` edits. Must be explicitly named by exact repo-relative path in lesson prose (no wildcard globbing like `*.js`).
   - **Default excluded (do not explain or snapshot unless explicitly requested by user)**: Test/eval/E2E suites (`tests/**`, `e2e/**`, `evals/**`, `pytest.ini`), CI/IDE/Git metadata (`.github/**`, `.vscode/**`, `.gitignore`), development process/planning docs (`docs/superpowers/**`, `docs/original_doc/**`, `docs/baseline/**`, `docs/development/**`, `AGENTS.md`, `README.md`), binary assets, empty `__init__.py`, trivial boilerplate (e.g., 4-line `apps.py`), and pure framework auto-generated schema migrations.
-- **Coverage & broken-link gate (`verify_lesson.py`)**: After running `export_snapshots.py --verify`, always run `scripts/verify_lesson.py <lesson_dir> --manifest <manifest> --lesson <lesson_id> --repo <repo_path>` to deterministically verify: (1) every Tier 1 file has an annotated snapshot and Section 7 entry with a valid 3-tier reading-depth label; (2) every Tier 2 file is explicitly named in lesson prose; (3) when `--repo` is provided, every Git deploy/build/ops `[A]`/`[M]`/`[R]` change is covered, every `[D]` deleted deploy file and `[R]` old path is explicitly explained in prose, and recurring `[M]` Tier 1 snapshots include incremental markers; and (4) zero relative Markdown links are broken.
+- **Coverage & broken-link gate (`verify_lesson.py`)**: After running `export_snapshots.py --verify`, always run `scripts/verify_lesson.py <lesson_dir> --manifest <manifest> --lesson <lesson_id> --repo <repo_path>` to deterministically verify: (1) every Tier 1 file has an annotated snapshot with `## 模块定位与核心组成`, `### 讲解`, and a closing file summary (`## 本文件总结`), no non-skim code fence exceeding 60 lines (`oversized_code_blocks`), and a Section 7 entry with a valid 3-tier reading-depth label; (2) every Tier 2 file is explicitly named in lesson prose; (3) when `--repo` is provided, every Git deploy/build/ops `[A]`/`[M]`/`[R]` change is covered, every `[D]` deleted deploy file and `[R]` old path is explicitly explained in prose, and recurring `[M]` Tier 1 snapshots include incremental markers; and (4) zero relative Markdown links are broken.
 - **Why `.md` wrappers (`snapshots/<rel_path>.md`)**:
   - Wrapping each snapshot in one or more fenced Markdown code blocks preserves syntax highlighting and clickable links in editors and GitHub.
   - Non-code `.md` extensions prevent the target repository's linters, typecheckers, and test runners (`ruff`, `pytest`, `mypy`, `eslint`, `tsc`) from accidentally scanning historical lesson snapshots.

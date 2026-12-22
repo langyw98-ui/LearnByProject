@@ -19,6 +19,7 @@ def _write_snapshot(
     body_extra: str = "",
     include_overview: bool = True,
     include_segments: bool = True,
+    include_summary: bool = True,
     focus_in_prose: bool = False,
     focus_in_fence: bool = False,
 ) -> None:
@@ -36,6 +37,8 @@ def _write_snapshot(
         parts.append("```python\nVALUE = 1\n```")
     if body_extra:
         parts.append(body_extra)
+    if include_summary:
+        parts.append("## 本文件总结\n\n- 收束本文件与上下游契约。")
     snap_path.write_text("\n\n".join(parts) + "\n", encoding="utf-8")
 
 
@@ -131,6 +134,7 @@ def test_verify_feature_passes_complete_manifest_and_split_prose(tmp_path: Path)
     assert payload["section7_missing_snapshots"] == []
     assert payload["section7_missing_depth_labels"] == []
     assert payload["missing_protection_markers"] == []
+    assert payload["oversized_code_blocks"] == []
     assert payload["broken_links"] == []
 
 
@@ -186,6 +190,7 @@ def test_verify_feature_flags_missing_tier1_shallow_snapshot_and_unmentioned_tie
         "llm/client.py",
         include_overview=False,
         include_segments=False,
+        include_summary=False,
     )
     (feature_dir / "README.md").write_text(
         "# LLM Pipeline\n\n"
@@ -208,6 +213,7 @@ def test_verify_feature_flags_missing_tier1_shallow_snapshot_and_unmentioned_tie
             "source": "llm/client.py",
             "has_module_overview": False,
             "has_segment_explanations": False,
+            "has_file_summary": False,
         }
     ]
     assert result["unmentioned_tier1"] == ["llm/crypto.py"]
@@ -385,3 +391,73 @@ def test_verify_feature_normalizes_windows_paths_and_handles_invalid_manifest_cl
     fail_payload = json.loads(p6.stdout)
     assert fail_payload["status"] == "failed"
     assert fail_payload["missing_tier1_snapshots"] == ["missing/file.py"]
+
+
+def test_verify_feature_enforces_file_summary_and_exempts_skim_oversized_blocks(
+    tmp_path: Path,
+):
+    feature_dir = tmp_path / "features/zong-fen-zong"
+    snap_path = feature_dir / "snapshots/articles/service.py.md"
+    snap_path.parent.mkdir(parents=True, exist_ok=True)
+    long_block = "\n".join(f"line_{i} = {i}" for i in range(70))
+
+    # Core section has oversized block AND missing file summary -> fails
+    snap_path.write_text(
+        "# `articles/service.py`\n\n"
+        "## 模块定位与核心组成\n\n- 共享业务服务\n\n"
+        "### 讲解 1｜[本专项核心] 翻译编排\n\n"
+        f"```python\n{long_block}\n```\n\n"
+        "### 讲解 2｜[非本专项上下文 · 略读] 其他功能\n\n"
+        f"```python\n{long_block}\n```\n",
+        encoding="utf-8",
+    )
+    (feature_dir / "README.md").write_text(
+        "# Feature\n\n"
+        "- [articles/service.py](./snapshots/articles/service.py.md)\n\n"
+        "<!-- USER_SUPPLEMENTS_START -->\n"
+        "<!-- USER_SUPPLEMENTS_END -->\n",
+        encoding="utf-8",
+    )
+
+    failed = verify_feature(
+        feature_dir,
+        tier1_files=["articles/service.py"],
+        shared_files=["articles/service.py"],
+    )
+    assert failed["status"] == "failed"
+    assert failed["shallow_tier1_snapshots"] == [
+        {
+            "source": "articles/service.py",
+            "has_module_overview": True,
+            "has_segment_explanations": True,
+            "has_file_summary": False,
+        }
+    ]
+    # Only the core block is flagged; the `[非本专项上下文 · 略读]` block is exempted
+    assert len(failed["oversized_code_blocks"]) == 1
+    assert failed["oversized_code_blocks"][0]["source"] == "articles/service.py"
+    assert failed["oversized_code_blocks"][0]["line_count"] == 70
+
+    # Split core block and add file summary -> passes even though skim block stays >60 lines
+    part1 = "\n".join(f"line_{i} = {i}" for i in range(35))
+    part2 = "\n".join(f"line_{i} = {i}" for i in range(35, 70))
+    snap_path.write_text(
+        "# `articles/service.py`\n\n"
+        "## 模块定位与核心组成\n\n- 共享业务服务\n\n"
+        "### 讲解 1｜[本专项核心] 翻译编排\n\n"
+        "#### 1.1 阶段 1\n\n"
+        f"```python\n{part1}\n```\n\n"
+        "#### 1.2 阶段 2\n\n"
+        f"```python\n{part2}\n```\n\n"
+        "### 讲解 2｜[非本专项上下文 · 略读] 其他功能\n\n"
+        f"```python\n{long_block}\n```\n\n"
+        "## 本文件总结\n\n- 总结本专项依赖的核心段落。\n",
+        encoding="utf-8",
+    )
+    passed = verify_feature(
+        feature_dir,
+        tier1_files=["articles/service.py"],
+        shared_files=["articles/service.py"],
+    )
+    assert passed["status"] == "ok", passed
+    assert passed["oversized_code_blocks"] == []
