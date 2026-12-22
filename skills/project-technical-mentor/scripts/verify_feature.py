@@ -33,6 +33,12 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import unquote
 
+_SCRIPTS_DIR = Path(__file__).resolve().parent
+if str(_SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPTS_DIR))
+
+from symbol_provenance import verify_snapshot_provenance  # noqa: E402
+
 _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _INLINE_CODE_RE = re.compile(r"`[^`]*`")
 _SCHEME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
@@ -290,6 +296,8 @@ def verify_feature(
     tier2_files: list[str] | None = None,
     shared_files: list[str] | None = None,
     max_block_lines: int = DEFAULT_MAX_CODE_BLOCK_LINES,
+    repo_path: Path | None = None,
+    python_env: Path | None = None,
 ) -> dict[str, Any]:
     """Verify Tier 1/Tier 2 coverage, shared focus markers, Section 7 depth, protection markers, and links."""
     root = feature_dir.resolve()
@@ -316,6 +324,8 @@ def verify_feature(
     missing_tier1_snapshots: list[str] = []
     shallow_tier1_snapshots: list[dict[str, Any]] = []
     oversized_code_blocks: list[dict[str, Any]] = []
+    untagged_functions: list[dict[str, Any]] = []
+    mismatched_function_tags: list[dict[str, Any]] = []
     unmentioned_tier1: list[str] = []
     snapshot_non_fenced: dict[str, str] = {}
 
@@ -344,6 +354,14 @@ def verify_feature(
                     snap_text, source=rel, max_lines=max_block_lines
                 )
             )
+            prov = verify_snapshot_provenance(
+                snap_text,
+                rel,
+                repo_path=repo_path,
+                python_env=python_env,
+            )
+            untagged_functions.extend(prov["untagged_functions"])
+            mismatched_function_tags.extend(prov["mismatched_function_tags"])
         if rel not in prose_corpus and f"snapshots/{rel}.md" not in prose_corpus:
             unmentioned_tier1.append(rel)
 
@@ -372,6 +390,8 @@ def verify_feature(
             missing_tier1_snapshots,
             shallow_tier1_snapshots,
             oversized_code_blocks,
+            untagged_functions,
+            mismatched_function_tags,
             unmentioned_tier1,
             unfocused_shared_snapshots,
             unmentioned_tier2,
@@ -392,6 +412,8 @@ def verify_feature(
         "missing_tier1_snapshots": missing_tier1_snapshots,
         "shallow_tier1_snapshots": shallow_tier1_snapshots,
         "oversized_code_blocks": oversized_code_blocks,
+        "untagged_functions": untagged_functions,
+        "mismatched_function_tags": mismatched_function_tags,
         "unmentioned_tier1": unmentioned_tier1,
         "unfocused_shared_snapshots": unfocused_shared_snapshots,
         "unmentioned_tier2": unmentioned_tier2,
@@ -447,6 +469,18 @@ def main(argv: list[str] | None = None) -> int:
         help="Feature slug when using --manifest",
     )
     parser.add_argument(
+        "--repo",
+        type=Path,
+        default=None,
+        help="Optional target repo root to enable static base-class provenance checks",
+    )
+    parser.add_argument(
+        "--python-env",
+        type=Path,
+        default=None,
+        help="Optional virtualenv or site-packages path for static base-class provenance checks",
+    )
+    parser.add_argument(
         "--max-block-lines",
         type=int,
         default=DEFAULT_MAX_CODE_BLOCK_LINES,
@@ -487,6 +521,8 @@ def main(argv: list[str] | None = None) -> int:
         tier2_files=tier2,
         shared_files=shared,
         max_block_lines=args.max_block_lines,
+        repo_path=args.repo,
+        python_env=args.python_env,
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result["status"] == "ok" else 1

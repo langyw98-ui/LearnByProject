@@ -1,0 +1,312 @@
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+SCRIPTS_DIR = REPO_ROOT / "skills/project-technical-mentor/scripts"
+
+if str(SCRIPTS_DIR) not in sys.path:
+    sys.path.insert(0, str(SCRIPTS_DIR))
+
+from symbol_provenance import (  # noqa: E402
+    TAG_CONVENTION,
+    TAG_CUSTOM,
+    TAG_HOOK,
+    TAG_OVERRIDE,
+    extract_source_symbols,
+    verify_snapshot_provenance,
+)
+
+
+def test_extract_python_symbols_detects_super_decorators_and_conventions():
+    src = """
+from django import forms
+from wagtail import hooks
+
+class MyForm(forms.ModelForm):
+    def clean_api_key(self):
+        return self.cleaned_data.get("api_key")
+
+    def clean(self):
+        return super().clean()
+
+    def _helper(self):
+        return True
+
+@hooks.register("register_admin_urls")
+def register_urls():
+    return []
+
+def plain_helper(x):
+    def inner():
+        return x
+    return inner()
+"""
+    res = extract_source_symbols(src, "app/forms.py")
+    assert res["supported"] is True
+    assert res["pure_custom_eligible"] is False
+    by_name = {s["qualname"]: s for s in res["symbols"]}
+
+    # Inner closures must not clutter the symbol list
+    assert "inner" not in by_name
+    assert by_name["MyForm.clean_api_key"]["recommended_tag"] == TAG_CONVENTION
+    assert by_name["MyForm.clean"]["recommended_tag"] == TAG_OVERRIDE
+    assert by_name["MyForm.clean"]["calls_super_same_name"] is True
+    assert by_name["MyForm._helper"]["recommended_tag"] == TAG_CUSTOM
+    assert by_name["register_urls"]["recommended_tag"] == TAG_HOOK
+    assert by_name["plain_helper"]["recommended_tag"] == TAG_CUSTOM
+
+
+def test_static_base_class_resolution_from_fake_site_packages(tmp_path: Path):
+    sp = tmp_path / ".venv/Lib/site-packages/fakeframework"
+    sp.mkdir(parents=True)
+    # Test star re-export (`from .base import *`) as used by Django/Wagtail packages
+    (sp / "__init__.py").write_text("from .base import *\n", encoding="utf-8")
+    (sp / "base.py").write_text(
+        "class BasePolicy:\n"
+        "    def user_has_permission(self, user, action):\n"
+        "        return False\n",
+        encoding="utf-8",
+    )
+
+    src = """
+from fakeframework import BasePolicy
+
+class SuperuserPolicy(BasePolicy):
+    def _is_superuser(self, user):
+        return bool(user)
+
+    def user_has_permission(self, user, action):
+        return self._is_superuser(user)
+"""
+    res = extract_source_symbols(src, "llm/admin_views.py", repo_path=tmp_path)
+    by_name = {s["qualname"]: s for s in res["symbols"]}
+
+    # No super() call, yet statically resolved from fake site-packages!
+    assert by_name["SuperuserPolicy.user_has_permission"]["defined_in_base"] == "BasePolicy"
+    assert by_name["SuperuserPolicy.user_has_permission"]["recommended_tag"] == TAG_OVERRIDE
+    assert by_name["SuperuserPolicy._is_superuser"]["defined_in_base"] is None
+    assert by_name["SuperuserPolicy._is_superuser"]["mro_complete"] is True
+    assert by_name["SuperuserPolicy._is_superuser"]["recommended_tag"] == TAG_CUSTOM
+
+
+def test_verify_snapshot_catches_untagged_and_mismatched_tags(tmp_path: Path):
+    sp = tmp_path / ".venv/Lib/site-packages/fakeframework"
+    sp.mkdir(parents=True)
+    (sp / "__init__.py").write_text(
+        "class BasePolicy:\n"
+        "    def user_has_permission(self, user, action):\n"
+        "        return False\n",
+        encoding="utf-8",
+    )
+
+    bad_snap = """# `llm/admin_views.py`
+
+## 模块定位与核心组成
+
+- 后台权限策略。
+
+### 讲解 1｜权限策略
+
+#### 1.1 `SuperuserPolicy`
+
+- **函数归属**：`user_has_permission()` [自定义]；`_is_superuser()` [框架覆写]。
+
+```python
+from fakeframework import BasePolicy
+
+class SuperuserPolicy(BasePolicy):
+    def _is_superuser(self, user):
+        return bool(user)
+
+    def user_has_permission(self, user, action):
+        return self._is_superuser(user)
+
+    def forgot_me(self):
+        return 1
+```
+
+## 本文件总结
+
+- 总结。
+"""
+    res = verify_snapshot_provenance(bad_snap, "llm/admin_views.py", repo_path=tmp_path)
+    assert [u["symbol"] for u in res["untagged_functions"]] == ["SuperuserPolicy.forgot_me"]
+
+    reasons = {m["symbol"]: m["reason"] for m in res["mismatched_function_tags"]}
+    assert reasons["SuperuserPolicy.user_has_permission"] == "base_method_marked_custom"
+    assert reasons["SuperuserPolicy._is_superuser"] == "non_base_method_marked_override"
+
+
+def test_verify_snapshot_passes_with_proper_inline_and_heading_tags(tmp_path: Path):
+    good_snap = """# `articles/models.py`
+
+## 模块定位与核心组成
+
+- 文章模型与表单。
+
+### 讲解 1｜表单校验
+
+#### 1.1 `ArticleForm`
+
+- **函数归属**：`clean_api_key()` [框架约定：Django Form clean_<field>]；`clean()` [框架覆写：ModelForm]；`_helper()` [自定义]。
+
+```python
+from django import forms
+
+class ArticleForm(forms.ModelForm):
+    def clean_api_key(self):
+        return "ok"
+
+    def clean(self):
+        return super().clean()
+
+    def _helper(self):
+        return True
+```
+
+#### 1.2 `complex_flow()` [自定义]
+
+- 阶段 1：前置检查。
+
+```python
+def complex_flow(x):
+    if not x:
+        return None
+```
+
+- 阶段 2：后续处理（函数体续段不应要求重复标注）。
+
+```python
+    return x + 1
+```
+
+## 本文件总结
+
+- 总结。
+"""
+    res = verify_snapshot_provenance(good_snap, "articles/models.py", repo_path=tmp_path)
+    assert res["untagged_functions"] == []
+    assert res["mismatched_function_tags"] == []
+
+
+def test_pure_custom_exemption_allowed_only_without_framework_signals():
+    pure_snap = """# `articles/slugs.py`
+
+## 模块定位与核心组成
+
+- 本文件全部为项目 `[自定义]` 业务函数（无框架覆写/钩子）。
+
+### 讲解 1｜Slug 工具
+
+#### 1.1 `_normalize_slug()`
+
+```python
+def _normalize_slug(text: str) -> str:
+    return text.strip().lower()
+```
+
+## 本文件总结
+
+- 总结。
+"""
+    res_ok = verify_snapshot_provenance(pure_snap, "articles/slugs.py")
+    assert res_ok["untagged_functions"] == []
+    assert res_ok["mismatched_function_tags"] == []
+
+    fake_pure_snap = """# `articles/wagtail_hooks.py`
+
+## 模块定位与核心组成
+
+- 本文件全部为项目 `[自定义]` 业务函数。
+
+### 讲解 1｜钩子
+
+```python
+from wagtail import hooks
+
+@hooks.register("register_admin_urls")
+def register_urls():
+    return []
+```
+
+## 本文件总结
+
+- 总结。
+"""
+    res_bad = verify_snapshot_provenance(fake_pure_snap, "articles/wagtail_hooks.py")
+    assert any(
+        m["reason"] == "invalid_pure_custom_exemption"
+        for m in res_bad["mismatched_function_tags"]
+    )
+
+
+def test_js_stimulus_extraction_and_skim_exemption():
+    js_snap = """# `static/llm/js/test.js`
+
+## 模块定位与核心组成
+
+- Stimulus 控制器。
+
+### 讲解 1｜[非本专项上下文 · 略读] 工具函数
+
+```javascript
+function skippedHelper() {
+    return 1;
+}
+```
+
+### 讲解 2｜[本专项核心] 控制器
+
+#### 2.1 `TestController`
+
+- **函数归属**：`connect()` [框架约定：Stimulus 生命周期]；`test()` [框架钩子/入口：data-action]。
+
+```javascript
+class TestController extends window.StimulusModule.Controller {
+    static values = { url: String };
+
+    connect() {
+        return;
+    }
+
+    async test(event) {
+        event.preventDefault();
+    }
+}
+```
+
+## 本文件总结
+
+- 总结。
+"""
+    res = verify_snapshot_provenance(js_snap, "static/llm/js/test.js")
+    assert res["untagged_functions"] == []
+    assert res["mismatched_function_tags"] == []
+
+
+def test_symbol_provenance_cli_non_git_mode(tmp_path: Path):
+    src_file = tmp_path / "app.py"
+    src_file.write_text(
+        "def helper():\n    return 1\n",
+        encoding="utf-8",
+    )
+    proc = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPTS_DIR / "symbol_provenance.py"),
+            str(tmp_path),
+            "--non-git",
+            "--files",
+            "app.py",
+        ],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr
+    payload = json.loads(proc.stdout)
+    assert payload["files"][0]["pure_custom_eligible"] is True
+    assert payload["files"][0]["symbols"][0]["name"] == "helper"

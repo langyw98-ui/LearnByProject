@@ -4,6 +4,23 @@
 
 ---
 
+## [v2.14.0] - 2026-12-22 — 快照函数归属就近标注与确定性符号事实/门禁校验
+
+### 设计动机
+- 实测复盘 `ChineseHealthCare`（`v2.13.0`）已生成的源码快照发现：尽管规范已要求区分「框架固定插槽」与「自定义函数」，但由于缺乏统一的可扫读标签和程序化门禁，同一类/同一代码块中仍普遍存在框架覆写与自定义方法混杂未划界（如 `SuperuserOnlyPermissionPolicy._is_superuser()` 与 6 个 `BasePermissionPolicy` 覆写方法混写）、框架隐式命名约定漏标（如 Django `Form.clean_api_key()` 与 Wagtail `IndexView._get_title_column()`），导致初学者难以直观建立框架能力边界认知。
+
+### 核心变更
+- **确立 4 类函数/方法归属就近标注规范与分级防注水策略（`references/source-grounding-and-commits.md`、`SKILL.md`、`references/feature-track.md`）**：
+  - 统一 4 类标准标签（支持冒号后附来源说明）：`[框架覆写]`、`[框架约定]`、`[框架钩子/入口]`、`[自定义]`；
+  - 混合文件须在每个非略读代码块紧邻上方显式点名并标注每个函数/方法（禁止用“其余 N 个方法”模糊省略；复杂函数跨围栏拆段仅校验定义所在首个围栏）；
+  - 纯自定义业务文件（无外部基类继承、无框架装饰器、无 `super()` 与已知约定）允许在顶部 `## 模块定位与核心组成` 统一声明豁免，避免机械刷标签。
+- **新增事前符号事实抽取与共享核验引擎（`scripts/symbol_provenance.py`，纯 Python 标准库零依赖）**：
+  - 静态解析 Python（`ast`）与 JS/TS 函数/方法，支持可选 `.venv` / `site-packages` 外部基类源码静态 `ast.parse` 追溯（含 `from .base import *` 星号重导出，绝不 `import` 执行目标代码），在写讲解前输出确定性推荐标签与证据。
+- **双轨门禁升级（`scripts/verify_lesson.py`、`scripts/verify_feature.py`）**：
+  - 新增 `untagged_functions`（防漏标）与 `mismatched_function_tags`（防错标：拦截 `super()` 标自定义、无基类标覆写、框架装饰器/命名约定标自定义、伪纯自定义豁免及静态 MRO 冲突）；`verify_feature.py` 新增可选 `--repo` 与 `--python-env` 参数；版本水位升级至 `"2.14.0"` 并纳入双轨 `refresh` 审计项。
+
+---
+
 ## [v2.13.0] - 2026-12-21 — 三层「总-分-总」精读结构、方案 C 函数分级拆分与快照门禁升级
 
 ### 设计动机

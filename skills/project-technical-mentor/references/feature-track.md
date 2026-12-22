@@ -35,7 +35,7 @@ docs/learning/
 {
   "schema_version": 1,
   "track": "feature",
-  "skill_version": "2.13.0",
+  "skill_version": "2.14.0",
   "output_dir": "docs/learning",
   "repo_root": ".",
   "git_enabled": true,
@@ -47,7 +47,7 @@ docs/learning/
       "feature_goal": "从底层 LLM 基础设施到前端翻译工作台，纵向掌握文章多语言翻译与术语校验的完整实现",
       "direction": "bottom-up",
       "commit": "2f876ca04668cc64be956e66b4fa09697e4270ca",
-      "template_version": "2.13.0",
+      "template_version": "2.14.0",
       "doc_path": "features/article-llm-translation/README.md",
       "snapshot_dir": "features/article-llm-translation/snapshots",
       "layers": [
@@ -194,7 +194,7 @@ docs/learning/
 
 1. **模式 A：原 commit 重塑（默认，不带 `--to`）**
    - 保持 `features/.manifest.json` 中记录的 `commit` 不变，严格基于该 `commit` 的源码重塑内容；
-   - 对照最新 `skill_version`（如 `"2.13.0"`）审计差距（是否缺少 9 节结构、第 6 节反打包卡片、第 7 节三档阅读深度、快照三层总-分-总与函数级/复杂函数阶段拆解、`## 本文件总结`、共享文件 `[本专项核心]` 焦点标记、Tier 2 精确点名或存在断链）；
+   - 对照最新 `skill_version`（如 `"2.14.0"`）审计差距（是否缺少 9 节结构、第 6 节反打包卡片、第 7 节三档阅读深度、快照三层总-分-总与函数级/复杂函数阶段拆解、`## 本文件总结`、函数归属就近标注、共享文件 `[本专项核心]` 焦点标记、Tier 2 精确点名或存在断链）；
    - 在 Checkpoint 呈报审计差距并获确认后，升级专项 `README.md` 与 `snapshots/*.md` 围栏外讲解层（传 `--readme-only` 时仅重塑正文，不改快照文件）；
    - 严格保留 `<!-- USER_SUPPLEMENTS_START -->` ... `<!-- USER_SUPPLEMENTS_END -->` 原文内容，更新 `template_version`、`skill_version`、`last_synced_at` 与 `features/README.md`。
 
@@ -212,13 +212,14 @@ docs/learning/
 ```bash
 python3 <skill_dir>/scripts/verify_feature.py <output_dir>/features/<feature-slug> \
   --manifest <output_dir>/features/.manifest.json \
-  --feature <feature-slug>
+  --feature <feature-slug> \
+  --repo <repo_path>
 ```
-*(脱离 manifest 独立校验时可传 `--tier1 ... --tier2 ... --shared ...`。)*
+*(脱离 manifest 独立校验时可传 `--tier1 ... --tier2 ... --shared ...`；传入 `--repo` 时自动启用静态基类源码追溯核验函数归属。)*
 
 脚本以纯标准库执行以下 **6 项确定性校验**，任一项不通过均输出结构化 JSON 并返回非零退出码：
 
-1. **Tier 1 快照完整性与总-分-总结构**：`snapshots/<rel_path>.md` 存在，代码围栏外同时包含 `## 模块定位与核心组成`、至少一个 `### 讲解` 与文件级收束总结（如 `## 本文件总结`），非略读代码围栏均不超过 60 行（`oversized_code_blocks` 为空），且该文件在专项顶层 `.md` 正文中被显式引用。
+1. **Tier 1 快照完整性、总-分-总结构与函数归属**：`snapshots/<rel_path>.md` 存在，代码围栏外同时包含 `## 模块定位与核心组成`、至少一个 `### 讲解` 与文件级收束总结（如 `## 本文件总结`），非略读代码围栏均不超过 60 行（`oversized_code_blocks` 为空），非略读函数/方法零漏标且无 AST/MRO 归属矛盾（`untagged_functions`、`mismatched_function_tags` 为空），且该文件在专项顶层 `.md` 正文中被显式引用。
 2. **共享文件焦点标注**：每一个标记为 `shared: true`（或位于 `shared_files` / `--shared`）的 Tier 1 快照，围栏外必须包含 `[本专项核心]` 标记。
 3. **Tier 2 精确点名覆盖**：`explained_files` 中的每一个 Tier 2 文件，必须在专项正文按精确相对路径显式出现（禁止静默漏讲或通配符折叠）。
 4. **第 7 节阅读深度覆盖**：当 `README.md` 存在 `## 7.` 章节时，所有 Tier 1 快照均须出现在第 7 节，且每行必须带有三档标准阅读深度标签之一（`略读 · 框架样板 / 工具生成`、`精读 · 框架骨架 + 项目定制`、`精读 · 项目手写`）。

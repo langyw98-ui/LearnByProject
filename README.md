@@ -22,7 +22,7 @@
 
 - **双轨自由切换 + 先全景定锚再自底向上**：时间线课程聚焦阶段演进；功能专项先用用户视角端到端全景定锚，再默认按 `--direction bottom-up`（可选 `--direction top-down`）逐层精读。
 - **项目目标驱动 + 选型原因（Why）优先**：讲清「为了完成什么目标」「为什么选用这些技术/特性、解决什么痛点」，跨技术串联端到端实现脉络。
-- **本地 Markdown 自足 + 框架扩展点透明化 + 三层「总-分-总」快照精读**：无需跳转外部文档即可读懂首次登场组件基本用法、端到端链路、框架扩展点与触发机制与代码细节；快照在代码围栏外按「文件级总-分-总 → 模块级总-分-总（按函数/配置段贴近代码拆解）→ 复杂函数纯文字主线分阶段精读」组织（非略读单块 ≤ 60 行、末尾必含 `## 本文件总结`）；专项线中的共享文件在保留完整源码的同时用 `[本专项核心]` 与 `[非本专项上下文 · 略读]` 突出焦点。
+- **本地 Markdown 自足 + 框架扩展点透明化 + 三层「总-分-总」快照精读与函数归属就近标注**：无需跳转外部文档即可读懂首次登场组件基本用法、端到端链路、框架扩展点与触发机制与代码细节；快照在代码围栏外按「文件级总-分-总 → 模块级总-分-总（按函数/配置段贴近代码拆解）→ 复杂函数纯文字主线分阶段精读」组织（非略读单块 ≤ 60 行、末尾必含 `## 本文件总结`），并就近标注 `[框架覆写]` / `[框架约定]` / `[框架钩子/入口]` / `[自定义]` 归属（纯自定义模块可顶部声明豁免）；专项线中的共享文件在保留完整源码的同时用 `[本专项核心]` 与 `[非本专项上下文 · 略读]` 突出焦点。
 - **双轨独立全覆盖与自动化校验门禁**：时间线聚焦实机部署/构建/运维范围（Tier 1 快照 + Tier 2 正文逐文件点名 + `[A]/[M]/[R]/[D]` 闭环），由 `export_snapshots.py --verify` 与 `scripts/verify_lesson.py` 校验；专项线聚焦功能纵向切片，由 `export_snapshots.py --verify` 与 `scripts/verify_feature.py` 校验（含共享文件 `[本专项核心]` 焦点标注、Tier 2 点名、第 7 节三档阅读深度与相对路径零断链）。
 - **官方文档版本对齐 + 三层来源隔离与反强行合理化**：严格区分【官方文档/推荐】、【本项目实际写法】与【AI 分析/建议】，优先通过 Context7 MCP 核验，不可用时自动降级并显式标注；发现明显 Bug、安全隐患或非最佳实践时在 Checkpoint 前置提示，并在文档中显式标注 `【潜在 Bug/安全风险】` 或 `【非最佳实践/可改进】`，绝不强行洗白。
 - **双轨防呆路由 + 用户沉淀保护**：`add`、`supplement`、`refresh` 支持对称别名与显式作用域，双轨并存有歧义时单句确认、严禁盲猜写串；所有课程与总导读均保留 `<!-- USER_SUPPLEMENTS_START --> ... <!-- USER_SUPPLEMENTS_END -->` 受保护区。
@@ -97,7 +97,7 @@ cp -r skills/project-technical-mentor <target-repo>/.agents/skills/project-techn
 
 ### 3. 可选依赖与 Context7 MCP 配置
 
-- **Python 辅助脚本**：`scripts/scan_repo.py`、`scripts/diff_manifest.py`、`scripts/export_snapshots.py`、`scripts/verify_lesson.py` 与 `scripts/verify_feature.py` 默认使用 Python 3.11+ 标准库即可运行；若需更准确解析 `docker-compose.yml`，可通过 `uv run --with pyyaml` 或 `pip install pyyaml` 启用 PyYAML。若环境无 `python3`，Skill 会自动降级为 Agent 直接检查清单与执行 `git` 命令。
+- **Python 辅助脚本**：`scripts/scan_repo.py`、`scripts/diff_manifest.py`、`scripts/export_snapshots.py`、`scripts/symbol_provenance.py`、`scripts/verify_lesson.py` 与 `scripts/verify_feature.py` 默认使用 Python 3.11+ 标准库即可运行；若需更准确解析 `docker-compose.yml`，可通过 `uv run --with pyyaml` 或 `pip install pyyaml` 启用 PyYAML。若环境无 `python3`，Skill 会自动降级为 Agent 直接检查清单与执行 `git` 命令。
 - **快照校验与共享文件焦点精读**：先按目标 commit 导出原文件，再在代码围栏外补讲解（专项线共享文件须标注 `[本专项核心]` 与 `[非本专项上下文 · 略读]`）；使用相同的 `--commit`、`--out`、`--files` 参数加 `--verify` 校验逐字节保真，再运行 `verify_lesson.py`（时间线）或 `verify_feature.py`（专项线）做覆盖度与零断链校验。原文件没有末尾换行或不是 UTF-8 时，脚本会明确跳过并报告原因。
 - **Context7 MCP（可选但推荐）**：在 Codex 或 Antigravity 中配置 Context7 MCP 后，Skill 会自动优先通过 Context7 检索与项目依赖版本对齐的官方文档，并在 `docs/learning/RESOURCES.md` 中记录版本号与文档 ID；未配置时自动降级为查阅官方 Web 文档或显式标注 `【未通过官方文档核验】`。
 

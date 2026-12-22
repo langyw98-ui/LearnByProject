@@ -313,3 +313,62 @@ def test_verify_lesson_enforces_file_summary_and_oversized_code_blocks(tmp_path:
     passed = verify_lesson(lesson_dir, tier1_files=["llm/client.py"])
     assert passed["status"] == "ok", passed
     assert passed["oversized_code_blocks"] == []
+
+
+def test_verify_lesson_enforces_function_provenance_tags_and_catches_mismatches(
+    tmp_path: Path,
+):
+    lesson_dir = tmp_path / "lessons/03-models"
+    snap_dir = lesson_dir / "snapshots/articles"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    snap_path = snap_dir / "models.py.md"
+    snap_path.write_text(
+        "# `articles/models.py`\n\n"
+        "## 模块定位与核心组成\n\n- 文章模型。\n\n"
+        "### 讲解 1｜模型方法\n\n"
+        "#### 1.1 `ArticlePage`\n\n"
+        "- **函数归属**：`clean()` [自定义]。\n\n"
+        "```python\n"
+        "from wagtail.models import Page\n\n"
+        "class ArticlePage(Page):\n"
+        "    def clean(self):\n"
+        "        super().clean()\n\n"
+        "    def helper(self):\n"
+        "        return 1\n"
+        "```\n\n"
+        "## 本文件总结\n\n- 总结。\n",
+        encoding="utf-8",
+    )
+    (lesson_dir / "README.md").write_text(
+        "# Lesson 3\n\n- [articles/models.py](./snapshots/articles/models.py.md)\n",
+        encoding="utf-8",
+    )
+
+    failed = verify_lesson(lesson_dir, tier1_files=["articles/models.py"])
+    assert failed["status"] == "failed"
+    assert [u["symbol"] for u in failed["untagged_functions"]] == ["ArticlePage.helper"]
+    assert failed["mismatched_function_tags"][0]["reason"] == "super_call_marked_custom"
+
+    # Fix tags -> passes
+    snap_path.write_text(
+        "# `articles/models.py`\n\n"
+        "## 模块定位与核心组成\n\n- 文章模型。\n\n"
+        "### 讲解 1｜模型方法\n\n"
+        "#### 1.1 `ArticlePage`\n\n"
+        "- **函数归属**：`clean()` [框架覆写：Django Model]；`helper()` [自定义]。\n\n"
+        "```python\n"
+        "from wagtail.models import Page\n\n"
+        "class ArticlePage(Page):\n"
+        "    def clean(self):\n"
+        "        super().clean()\n\n"
+        "    def helper(self):\n"
+        "        return 1\n"
+        "```\n\n"
+        "## 本文件总结\n\n- 总结。\n",
+        encoding="utf-8",
+    )
+    passed = verify_lesson(lesson_dir, tier1_files=["articles/models.py"])
+    assert passed["status"] == "ok", passed
+    assert passed["untagged_functions"] == []
+    assert passed["mismatched_function_tags"] == []
+

@@ -461,3 +461,77 @@ def test_verify_feature_enforces_file_summary_and_exempts_skim_oversized_blocks(
     )
     assert passed["status"] == "ok", passed
     assert passed["oversized_code_blocks"] == []
+
+
+def test_verify_feature_checks_function_provenance_and_exempts_skim_blocks(
+    tmp_path: Path,
+):
+    feature_dir = tmp_path / "docs/learning/features/translation"
+    snap_path = feature_dir / "snapshots/articles/wagtail_hooks.py.md"
+    snap_path.parent.mkdir(parents=True, exist_ok=True)
+    snap_path.write_text(
+        "# `articles/wagtail_hooks.py`\n\n"
+        "## 模块定位与核心组成\n\n- 后台钩子。\n\n"
+        "### 讲解 1｜[本专项核心] 路由注册\n\n"
+        "#### 1.1 `register_urls()`\n\n"
+        "- 仅注册路由，未标注归属。\n\n"
+        "```python\n"
+        "from wagtail import hooks\n\n"
+        "@hooks.register('register_admin_urls')\n"
+        "def register_urls():\n"
+        "    return []\n"
+        "```\n\n"
+        "### 讲解 2｜[非本专项上下文 · 略读] 其他钩子\n\n"
+        "```python\n"
+        "def unrelated_helper():\n"
+        "    return None\n"
+        "```\n\n"
+        "## 本文件总结\n\n- 总结。\n",
+        encoding="utf-8",
+    )
+    (feature_dir / "README.md").write_text(
+        "# 专项\n\n"
+        "- [articles/wagtail_hooks.py](./snapshots/articles/wagtail_hooks.py.md)\n\n"
+        "<!-- USER_SUPPLEMENTS_START -->\n"
+        "<!-- USER_SUPPLEMENTS_END -->\n",
+        encoding="utf-8",
+    )
+
+    failed = verify_feature(
+        feature_dir,
+        tier1_files=["articles/wagtail_hooks.py"],
+        shared_files=["articles/wagtail_hooks.py"],
+    )
+    assert failed["status"] == "failed"
+    # Core function flagged; skim-section function exempted
+    assert [u["symbol"] for u in failed["untagged_functions"]] == ["register_urls"]
+
+    snap_path.write_text(
+        "# `articles/wagtail_hooks.py`\n\n"
+        "## 模块定位与核心组成\n\n- 后台钩子。\n\n"
+        "### 讲解 1｜[本专项核心] 路由注册\n\n"
+        "#### 1.1 `register_urls()` [框架钩子/入口：Wagtail hooks.register]\n\n"
+        "- 注册后台路由。\n\n"
+        "```python\n"
+        "from wagtail import hooks\n\n"
+        "@hooks.register('register_admin_urls')\n"
+        "def register_urls():\n"
+        "    return []\n"
+        "```\n\n"
+        "### 讲解 2｜[非本专项上下文 · 略读] 其他钩子\n\n"
+        "```python\n"
+        "def unrelated_helper():\n"
+        "    return None\n"
+        "```\n\n"
+        "## 本文件总结\n\n- 总结。\n",
+        encoding="utf-8",
+    )
+    passed = verify_feature(
+        feature_dir,
+        tier1_files=["articles/wagtail_hooks.py"],
+        shared_files=["articles/wagtail_hooks.py"],
+    )
+    assert passed["status"] == "ok", passed
+    assert passed["untagged_functions"] == []
+    assert passed["mismatched_function_tags"] == []
+
