@@ -861,6 +861,11 @@ def extract_source_symbols(
     }
 
 
+_CONTINUATION_PHASE_RE = re.compile(r"第\s*[2-9]\s*阶段|阶段\s*[2-9]")
+_INTRO_LABEL_RE = re.compile(r"\*\*功能简介\*\*|功能简介\s*[：:]")
+_RATIONALE_LABEL_RE = re.compile(r"\*\*存在必要性\*\*|存在必要性\s*[：:]")
+
+
 def _parse_snapshot_blocks(
     snap_text: str,
 ) -> tuple[str, list[dict[str, Any]], str]:
@@ -931,6 +936,7 @@ def _parse_snapshot_blocks(
                         "markdown_line": block_md_line,
                         "is_skim": current_section_is_skim,
                         "preceding_prose": "\n".join(current_prose_lines),
+                        "code_lines": list(block_code_lines),
                     }
                 )
                 fence_char = None
@@ -1206,6 +1212,84 @@ def verify_snapshot_provenance(
         "untagged_functions": untagged,
         "mismatched_function_tags": mismatched,
     }
+
+
+def _is_pure_import_block(code_lines: list[str], ext: str) -> bool:
+    """Return True if a fenced code block contains only import statements / docstrings."""
+    non_empty = [line for line in code_lines if line.strip() and not line.lstrip().startswith("#")]
+    if not non_empty:
+        return True
+    if ext in _PY_EXTS:
+        try:
+            tree = ast.parse("\n".join(code_lines))
+        except SyntaxError:
+            return False
+        if not tree.body:
+            return True
+        for stmt in tree.body:
+            if isinstance(stmt, (ast.Import, ast.ImportFrom)):
+                continue
+            if (
+                isinstance(stmt, ast.Expr)
+                and isinstance(stmt.value, ast.Constant)
+                and isinstance(stmt.value.value, str)
+            ):
+                continue
+            return False
+        return True
+    return False
+
+
+def _is_continuation_phase_block(blk: dict[str, Any], block_index: int) -> bool:
+    """Return True if `blk` is a subsequent phase fence of a split complex function/block."""
+    prose = blk.get("preceding_prose") or ""
+    if _CONTINUATION_PHASE_RE.search(prose):
+        return True
+    if block_index > 0:
+        first_prose_line = prose.lstrip().splitlines()[0] if prose.strip() else ""
+        if not first_prose_line.startswith("### ") and not first_prose_line.startswith("#### "):
+            for line in blk.get("code_lines") or []:
+                stripped = line.strip()
+                if stripped:
+                    if not re.match(r"^(?:async\s+def|def|class|@|function|export\s+)\b", stripped):
+                        if line.startswith("    ") or line.startswith("\t"):
+                            return True
+                    break
+    return False
+
+
+def verify_snapshot_block_intros(
+    snap_text: str,
+    source_rel: str,
+) -> list[dict[str, Any]]:
+    """Verify every non-skim, non-continuation code fence has both `功能简介` and `存在必要性`."""
+    rel_norm = _normalize_rel_path(source_rel)
+    ext = Path(rel_norm).suffix.lower()
+    _, blocks, _ = _parse_snapshot_blocks(snap_text)
+    if not blocks:
+        return []
+
+    missing: list[dict[str, Any]] = []
+    for idx, blk in enumerate(blocks):
+        if blk["is_skim"]:
+            continue
+        if _is_continuation_phase_block(blk, idx):
+            continue
+        if _is_pure_import_block(blk.get("code_lines") or [], ext):
+            continue
+        prose = blk.get("preceding_prose") or ""
+        has_intro = bool(_INTRO_LABEL_RE.search(prose))
+        has_rationale = bool(_RATIONALE_LABEL_RE.search(prose))
+        if not has_intro or not has_rationale:
+            missing.append(
+                {
+                    "source": rel_norm,
+                    "line": blk["markdown_line"],
+                    "missing_intro": not has_intro,
+                    "missing_rationale": not has_rationale,
+                }
+            )
+    return missing
 
 
 def _read_source_for_cli(

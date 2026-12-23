@@ -30,7 +30,11 @@ def _write_snapshot(
         parts.append("## 模块定位与核心组成\n\n- 职责说明")
     if include_segments:
         heading_tag = "[本专项核心] " if focus_in_prose else ""
-        parts.append(f"### 讲解 1｜{heading_tag}核心逻辑\n\n说明文本。")
+        parts.append(
+            f"### 讲解 1｜{heading_tag}核心逻辑\n\n"
+            "- **功能简介**：定义核心常量。\n"
+            "- **存在必要性**：为下游模块提供统一配置值。"
+        )
     if focus_in_fence:
         parts.append("```python\n# [本专项核心] 仅写在代码围栏内的假标记\nVALUE = 1\n```")
     else:
@@ -446,6 +450,8 @@ def test_verify_feature_enforces_file_summary_and_exempts_skim_oversized_blocks(
         "## 模块定位与核心组成\n\n- 共享业务服务\n\n"
         "### 讲解 1｜[本专项核心] 翻译编排\n\n"
         "#### 1.1 阶段 1\n\n"
+        "- **功能简介**：初始化前半段编排变量。\n"
+        "- **存在必要性**：拆分过长代码块以便贴近代码精读。\n\n"
         f"```python\n{part1}\n```\n\n"
         "#### 1.2 阶段 2\n\n"
         f"```python\n{part2}\n```\n\n"
@@ -505,13 +511,15 @@ def test_verify_feature_checks_function_provenance_and_exempts_skim_blocks(
     assert failed["status"] == "failed"
     # Core function flagged; skim-section function exempted
     assert [u["symbol"] for u in failed["untagged_functions"]] == ["register_urls"]
+    assert len(failed["missing_block_intros"]) == 1
 
     snap_path.write_text(
         "# `articles/wagtail_hooks.py`\n\n"
         "## 模块定位与核心组成\n\n- 后台钩子。\n\n"
         "### 讲解 1｜[本专项核心] 路由注册\n\n"
         "#### 1.1 `register_urls()` [框架钩子/入口：Wagtail hooks.register]\n\n"
-        "- 注册后台路由。\n\n"
+        "- **功能简介**：向 Wagtail 后台注册自定义翻译路由表。\n"
+        "- **存在必要性**：通过框架钩子挂载后台视图，避免侵入修改 Wagtail 源码。\n\n"
         "```python\n"
         "from wagtail import hooks\n\n"
         "@hooks.register('register_admin_urls')\n"
@@ -532,6 +540,7 @@ def test_verify_feature_checks_function_provenance_and_exempts_skim_blocks(
         shared_files=["articles/wagtail_hooks.py"],
     )
     assert passed["status"] == "ok", passed
+    assert passed["missing_block_intros"] == []
     assert passed["untagged_functions"] == []
     assert passed["mismatched_function_tags"] == []
 

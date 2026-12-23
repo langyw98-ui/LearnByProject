@@ -67,6 +67,8 @@ def _write_valid_lesson(lesson_dir: Path) -> None:
         "# `config/settings.py`\n\n"
         "## 模块定位与核心组成\n\n- 职责说明\n\n"
         "### 讲解 1｜配置读取\n\n"
+        "- **功能简介**：关闭调试模式并初始化基础运行开关。\n"
+        "- **存在必要性**：防止线上环境意外暴露调试堆栈。\n\n"
         "```python\nDEBUG = False\n```\n\n"
         "## 本文件总结\n\n- 总结配置入口与安全边界。\n",
         encoding="utf-8",
@@ -237,6 +239,8 @@ def test_verify_lesson_enforces_git_changes_deleted_renamed_modified_and_section
         "# `config/settings.py`\n\n"
         "## 模块定位与核心组成\n\n- 本课新增多语言配置（沿用第 1 课基础校验）\n\n"
         "### 讲解 1｜[本课改动] 配置\n\n"
+        "- **功能简介**：关闭调试开关并启用多语言配置。\n"
+        "- **存在必要性**：守住非本地环境安全基线。\n\n"
         "```python\nDEBUG = False\n```\n\n"
         "## 本文件总结\n\n- 总结本课新增配置项。\n",
         encoding="utf-8",
@@ -304,8 +308,12 @@ def test_verify_lesson_enforces_file_summary_and_oversized_code_blocks(tmp_path:
         "## 模块定位与核心组成\n\n- 客户端模块\n\n"
         "### 讲解 1｜核心调用\n\n"
         "#### 1.1 `part_a()`\n\n"
+        "- **功能简介**：初始化前半段常量。\n"
+        "- **存在必要性**：按职责拆分过长配置段。\n\n"
         f"```python\n{part1}\n```\n\n"
         "#### 1.2 `part_b()`\n\n"
+        "- **功能简介**：初始化后半段常量。\n"
+        "- **存在必要性**：保持单代码块不超过 60 行。\n\n"
         f"```python\n{part2}\n```\n\n"
         "## 本文件总结\n\n- 收束调用闭环。\n",
         encoding="utf-8",
@@ -348,14 +356,17 @@ def test_verify_lesson_enforces_function_provenance_tags_and_catches_mismatches(
     assert failed["status"] == "failed"
     assert [u["symbol"] for u in failed["untagged_functions"]] == ["ArticlePage.helper"]
     assert failed["mismatched_function_tags"][0]["reason"] == "super_call_marked_custom"
+    assert len(failed["missing_block_intros"]) == 1
 
-    # Fix tags -> passes
+    # Fix tags + intro/rationale -> passes
     snap_path.write_text(
         "# `articles/models.py`\n\n"
         "## 模块定位与核心组成\n\n- 文章模型。\n\n"
         "### 讲解 1｜模型方法\n\n"
         "#### 1.1 `ArticlePage`\n\n"
-        "- **函数归属**：`clean()` [框架覆写：Django Model]；`helper()` [自定义]。\n\n"
+        "- **函数归属**：`clean()` [框架覆写：Django Model]；`helper()` [自定义]。\n"
+        "- **功能简介**：`clean()` 校验文章字段不变量，`helper()` 返回辅助常量。\n"
+        "- **存在必要性**：在模型层守住数据约束并复用通用辅助逻辑。\n\n"
         "```python\n"
         "from wagtail.models import Page\n\n"
         "class ArticlePage(Page):\n"
@@ -369,6 +380,7 @@ def test_verify_lesson_enforces_function_provenance_tags_and_catches_mismatches(
     )
     passed = verify_lesson(lesson_dir, tier1_files=["articles/models.py"])
     assert passed["status"] == "ok", passed
+    assert passed["missing_block_intros"] == []
     assert passed["untagged_functions"] == []
     assert passed["mismatched_function_tags"] == []
 

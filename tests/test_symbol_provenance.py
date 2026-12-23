@@ -15,6 +15,7 @@ from symbol_provenance import (  # noqa: E402
     TAG_HOOK,
     TAG_OVERRIDE,
     extract_source_symbols,
+    verify_snapshot_block_intros,
     verify_snapshot_provenance,
 )
 
@@ -310,3 +311,105 @@ def test_symbol_provenance_cli_non_git_mode(tmp_path: Path):
     payload = json.loads(proc.stdout)
     assert payload["files"][0]["pure_custom_eligible"] is True
     assert payload["files"][0]["symbols"][0]["name"] == "helper"
+
+
+def test_verify_snapshot_block_intros_enforces_intro_and_rationale_with_exemptions():
+    snap = """# `articles/service.py`
+
+## 模块定位与核心组成
+
+- 本文件全部为项目 `[自定义]` 业务函数。
+
+### 讲解 1｜依赖导入与核心编排
+
+#### 1.1 依赖导入
+
+- 聚合依赖。
+
+```python
+import json
+from pathlib import Path
+```
+
+#### 1.2 `run_pipeline()`（复杂函数分阶段精读）
+
+- **功能简介**：读取输入并执行校验。
+- **存在必要性**：将多步编排收口，避免视图层重复写重试逻辑。
+
+```python
+def run_pipeline(x):
+    if not x:
+        return None
+```
+
+- **第 2 阶段**：返回最终结果（续段围栏豁免）。
+
+```python
+    return x + 1
+```
+
+#### 1.3 `missing_rationale_fn()`
+
+- **功能简介**：只写了功能简介，漏了存在必要性。
+
+```python
+def missing_rationale_fn():
+    return 42
+```
+
+### 讲解 2｜[非本专项上下文 · 略读] 其他逻辑
+
+```python
+def skim_helper():
+    return 0
+```
+
+## 本文件总结
+
+- 总结。
+"""
+    missing = verify_snapshot_block_intros(snap, "articles/service.py")
+    assert len(missing) == 1
+    assert missing[0]["source"] == "articles/service.py"
+    assert missing[0]["missing_intro"] is False
+    assert missing[0]["missing_rationale"] is True
+
+
+def test_verify_snapshot_block_intros_does_not_exempt_indented_class_methods():
+    snap = """# `articles/models.py`
+
+## 模块定位与核心组成
+
+- 文章模型。
+
+### 讲解 1｜模型定义
+
+#### 1.1 `ArticlePage` 字段
+
+- **功能简介**：定义文章基础字段。
+- **存在必要性**：作为数据库持久化契约。
+
+```python
+class ArticlePage:
+    title = "demo"
+```
+
+#### 1.2 `ArticlePage.get_context()` [框架覆写]
+
+- 只有技术细节，漏写功能简介与存在必要性。
+
+```python
+    def get_context(self, request):
+        return {}
+```
+
+## 本文件总结
+
+- 总结。
+"""
+    missing = verify_snapshot_block_intros(snap, "articles/models.py")
+    assert len(missing) == 1
+    assert missing[0]["missing_intro"] is True
+    assert missing[0]["missing_rationale"] is True
+
+

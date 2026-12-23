@@ -42,7 +42,10 @@ if str(_SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(_SCRIPTS_DIR))
 
 from file_scope import classify_repo_file  # noqa: E402
-from symbol_provenance import verify_snapshot_provenance  # noqa: E402
+from symbol_provenance import (  # noqa: E402
+    verify_snapshot_block_intros,
+    verify_snapshot_provenance,
+)
 
 _MD_LINK_RE = re.compile(r"!?\[[^\]]*\]\(([^)\s]+)(?:\s+\"[^\"]*\")?\)")
 _INLINE_CODE_RE = re.compile(r"`[^`]*`")
@@ -379,6 +382,7 @@ def verify_lesson(
     missing_tier1_snapshots: list[str] = []
     shallow_tier1_snapshots: list[dict[str, Any]] = []
     oversized_code_blocks: list[dict[str, Any]] = []
+    missing_block_intros: list[dict[str, Any]] = []
     untagged_functions: list[dict[str, Any]] = []
     mismatched_function_tags: list[dict[str, Any]] = []
     unmentioned_tier1: list[str] = []
@@ -408,6 +412,9 @@ def verify_lesson(
                 _find_oversized_code_blocks(
                     snap_text, source=rel, max_lines=max_block_lines
                 )
+            )
+            missing_block_intros.extend(
+                verify_snapshot_block_intros(snap_text, rel)
             )
             prov = verify_snapshot_provenance(
                 snap_text,
@@ -470,6 +477,7 @@ def verify_lesson(
             missing_tier1_snapshots,
             shallow_tier1_snapshots,
             oversized_code_blocks,
+            missing_block_intros,
             untagged_functions,
             mismatched_function_tags,
             unmentioned_tier1,
@@ -494,6 +502,7 @@ def verify_lesson(
         "missing_tier1_snapshots": missing_tier1_snapshots,
         "shallow_tier1_snapshots": shallow_tier1_snapshots,
         "oversized_code_blocks": oversized_code_blocks,
+        "missing_block_intros": missing_block_intros,
         "untagged_functions": untagged_functions,
         "mismatched_function_tags": mismatched_function_tags,
         "unmentioned_tier1": unmentioned_tier1,
