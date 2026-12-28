@@ -544,3 +544,42 @@ def test_verify_feature_checks_function_provenance_and_exempts_skim_blocks(
     assert passed["untagged_functions"] == []
     assert passed["mismatched_function_tags"] == []
 
+
+def test_verify_feature_flags_missing_entity_project_grounding_and_bare_mentions(
+    tmp_path: Path,
+):
+    feature_dir = tmp_path / "docs/learning/features/llm-demo"
+    snap_path = feature_dir / "snapshots/llm/client.py.md"
+    snap_path.parent.mkdir(parents=True, exist_ok=True)
+    snap_path.write_text(
+        "# `llm/client.py`\n\n"
+        "## 模块定位与核心组成\n\n- 本文件全部为项目 `[自定义]` 业务函数。\n\n"
+        "### 讲解 1｜[本专项核心] 客户端\n\n"
+        "- **功能简介**：初始化超时常量。\n"
+        "- **存在必要性**：对齐网关超时上限。\n"
+        "- **涉及的类/模块**：`httpx`。\n\n"
+        "```python\nTIMEOUT = 30\n```\n\n"
+        "## 本文件总结\n\n- 总结。\n",
+        encoding="utf-8",
+    )
+    (feature_dir / "README.md").write_text(
+        "# 专项\n\n"
+        "## 4. 首次登场实体与前置概念\n\n"
+        "### 4.1 核心组件、基类与工具\n\n"
+        "- **Fernet**（加密工具）\n"
+        "  - **基本功能**：对称认证加密。\n"
+        "  - **使用场景**：数据库敏感字段加密。\n"
+        "  - **基本使用方法**：`Fernet(key).encrypt(...)`；见 [llm/client.py](./snapshots/llm/client.py.md)。\n\n"
+        "<!-- USER_SUPPLEMENTS_START -->\n"
+        "<!-- USER_SUPPLEMENTS_END -->\n",
+        encoding="utf-8",
+    )
+
+    failed = verify_feature(feature_dir, tier1_files=["llm/client.py"])
+    assert failed["status"] == "failed"
+    assert len(failed["missing_entity_project_grounding"]) == 1
+    assert failed["missing_entity_project_grounding"][0]["entity"] == "Fernet"
+    assert len(failed["bare_entity_mentions"]) == 1
+    assert failed["bare_entity_mentions"][0]["bare_entities"] == ["`httpx`"]
+
+

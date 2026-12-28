@@ -1292,6 +1292,186 @@ def verify_snapshot_block_intros(
     return missing
 
 
+_ENTITY_SECTION_RE = re.compile(r"^##\s+[34]\.\s+首次登场实体与前置概念")
+_ENTITY_CARD_RE = re.compile(r"^-\s+\*\*([^*]+)\*\*")
+_ENTITY_BASIC_FUNC_RE = re.compile(r"^\s+-\s+\*\*基本功能\*\*")
+_ENTITY_PROJECT_PROBLEM_RE = re.compile(
+    r"^\s+-\s+\*\*在本(?:项目|专项)中解决什么问题\*\*"
+)
+_INVOLVED_ENTITIES_RE = re.compile(
+    r"^-\s+\*\*涉及的类/模块(?:与框架插槽)?\*\*\s*[：:](.*)$"
+)
+_BARE_BACKTICK_ITEM_RE = re.compile(
+    r"^(?:以及|与|和)?\s*`[^`]+`(?:\s*(?:/|与|和)\s*`[^`]+`)*\s*[。.;；]?$"
+)
+
+
+def _split_top_level_entity_items(text: str) -> list[str]:
+    """Split first-sentence entity list by `、` / `，` / `,` outside parens and backticks."""
+    items: list[str] = []
+    buf: list[str] = []
+    paren_depth = 0
+    in_backtick = False
+
+    for ch in text:
+        if ch == "`":
+            in_backtick = not in_backtick
+            buf.append(ch)
+            continue
+        if not in_backtick:
+            if ch in "（(":
+                paren_depth += 1
+            elif ch in "）)" and paren_depth > 0:
+                paren_depth -= 1
+            elif paren_depth == 0 and ch == "。":
+                # Stop at end of first sentence (entity list sentence)
+                break
+            elif paren_depth == 0 and ch in "、，,":
+                piece = "".join(buf).strip()
+                if piece:
+                    items.append(piece)
+                buf = []
+                continue
+        buf.append(ch)
+
+    tail = "".join(buf).strip()
+    if tail:
+        items.append(tail)
+    return items
+
+
+def verify_entity_project_grounding(
+    readme_text: str,
+    *,
+    file_name: str = "README.md",
+) -> list[dict[str, Any]]:
+    """Verify every first-appearance entity card in README has `在本项目中解决什么问题`."""
+    lines = readme_text.splitlines()
+    in_section = False
+    in_fence = False
+    current_card: dict[str, Any] | None = None
+    missing: list[dict[str, Any]] = []
+
+    def _flush_card() -> None:
+        nonlocal current_card
+        if current_card is not None:
+            if current_card["has_basic_func"] and not current_card["has_project_problem"]:
+                missing.append(
+                    {
+                        "file": file_name,
+                        "line": current_card["line"],
+                        "entity": current_card["entity"],
+                    }
+                )
+        current_card = None
+
+    for idx, line in enumerate(lines, start=1):
+        stripped = line.lstrip()
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+
+        if not in_section:
+            if _ENTITY_SECTION_RE.match(stripped):
+                in_section = True
+            continue
+
+        # Next top-level `## ` ends the entity section
+        if stripped.startswith("## ") and not stripped.startswith("### "):
+            _flush_card()
+            break
+
+        if stripped.startswith("### "):
+            _flush_card()
+            continue
+
+        card_match = _ENTITY_CARD_RE.match(line)
+        if card_match:
+            _flush_card()
+            current_card = {
+                "line": idx,
+                "entity": card_match.group(1).strip(),
+                "has_basic_func": False,
+                "has_project_problem": False,
+            }
+            continue
+
+        if current_card is not None:
+            if _ENTITY_BASIC_FUNC_RE.match(line):
+                current_card["has_basic_func"] = True
+            elif _ENTITY_PROJECT_PROBLEM_RE.match(line):
+                current_card["has_project_problem"] = True
+
+    _flush_card()
+    return missing
+
+
+def verify_snapshot_entity_mentions(
+    snap_text: str,
+    source_rel: str,
+) -> list[dict[str, Any]]:
+    """Flag bare backticked class/module names with no explanation in `涉及的类/模块`."""
+    rel_norm = _normalize_rel_path(source_rel)
+    lines = snap_text.splitlines()
+    in_fence = False
+    bare_hits: list[dict[str, Any]] = []
+
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        stripped = line.lstrip()
+        if stripped.startswith("```") or stripped.startswith("~~~"):
+            in_fence = not in_fence
+            i += 1
+            continue
+        if in_fence:
+            i += 1
+            continue
+
+        match = _INVOLVED_ENTITIES_RE.match(stripped)
+        if match:
+            body = match.group(1).strip()
+            if body:
+                items = _split_top_level_entity_items(body)
+                bare = [
+                    it.rstrip("。.;；")
+                    for it in items
+                    if _BARE_BACKTICK_ITEM_RE.match(it)
+                ]
+                if bare:
+                    bare_hits.append(
+                        {
+                            "source": rel_norm,
+                            "line": i + 1,
+                            "bare_entities": bare,
+                        }
+                    )
+            else:
+                # Multi-line sub-bullets
+                j = i + 1
+                bare_sub: list[str] = []
+                while j < len(lines) and re.match(r"^\s{2,}-\s+", lines[j]):
+                    sub_body = re.sub(r"^\s+-\s+", "", lines[j]).strip()
+                    if _BARE_BACKTICK_ITEM_RE.match(sub_body):
+                        bare_sub.append(sub_body.rstrip("。.;；"))
+                    j += 1
+                if bare_sub:
+                    bare_hits.append(
+                        {
+                            "source": rel_norm,
+                            "line": i + 1,
+                            "bare_entities": bare_sub,
+                        }
+                    )
+                i = j
+                continue
+        i += 1
+
+    return bare_hits
+
+
 def _read_source_for_cli(
     repo_path: Path, rel_posix: str, *, commit_ref: str | None, non_git: bool
 ) -> str | None:

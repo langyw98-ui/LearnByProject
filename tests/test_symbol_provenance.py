@@ -15,7 +15,9 @@ from symbol_provenance import (  # noqa: E402
     TAG_HOOK,
     TAG_OVERRIDE,
     extract_source_symbols,
+    verify_entity_project_grounding,
     verify_snapshot_block_intros,
+    verify_snapshot_entity_mentions,
     verify_snapshot_provenance,
 )
 
@@ -411,5 +413,61 @@ class ArticlePage:
     assert len(missing) == 1
     assert missing[0]["missing_intro"] is True
     assert missing[0]["missing_rationale"] is True
+
+
+def test_verify_entity_project_grounding_checks_cards_in_section_3_and_4():
+    readme = """# Lesson 1
+
+## 3. 首次登场实体与前置概念
+
+### 3.1 首次登场组件、类、模块与工具
+
+- **Nginx**（反向代理）
+  - **基本功能**：高性能反向代理与静态文件服务器。
+  - **使用场景**：公网 Web 服务统一入口。
+  - **基本使用方法**：配置 `location /static/`。
+- **Pydantic**（强类型校验库）
+  - **基本功能**：运行期字段类型与约束校验。
+  - **使用场景**：解析外部不可信 JSON。
+  - **在本项目中解决什么问题**：拦截大模型翻译漏段与编造 URL。
+  - **基本使用方法**：`MyModel.model_validate(data)`。
+
+## 4. 端到端链路
+"""
+    missing = verify_entity_project_grounding(readme)
+    assert len(missing) == 1
+    assert missing[0]["entity"] == "Nginx"
+
+
+def test_verify_snapshot_entity_mentions_flags_bare_names_and_allows_explained():
+    snap = """# `llm/client.py`
+
+## 模块定位与核心组成
+
+- 客户端。
+
+### 讲解 1｜核心调用
+
+- **涉及的类/模块**：`openai`（OpenAI 兼容客户端，用于发请求）、`httpx`、`pydantic.BaseModel`（结构化校验）。
+
+```python
+pass
+```
+
+### 讲解 2｜子列表形式
+
+- **涉及的类/模块**：
+  - `django.http.JsonResponse`
+  - `django.urls.reverse`（按路由名生成测试接口 URL，避免硬编码路径）
+
+```python
+pass
+```
+"""
+    hits = verify_snapshot_entity_mentions(snap, "llm/client.py")
+    assert len(hits) == 2
+    assert hits[0]["bare_entities"] == ["`httpx`"]
+    assert hits[1]["bare_entities"] == ["`django.http.JsonResponse`"]
+
 
 

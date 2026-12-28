@@ -384,3 +384,42 @@ def test_verify_lesson_enforces_function_provenance_tags_and_catches_mismatches(
     assert passed["untagged_functions"] == []
     assert passed["mismatched_function_tags"] == []
 
+
+def test_verify_lesson_flags_missing_entity_project_grounding_and_bare_snapshot_mentions(
+    tmp_path: Path,
+):
+    lesson_dir = tmp_path / "lessons/04-demo"
+    snap_dir = lesson_dir / "snapshots/llm"
+    snap_dir.mkdir(parents=True, exist_ok=True)
+    snap_path = snap_dir / "client.py.md"
+    snap_path.write_text(
+        "# `llm/client.py`\n\n"
+        "## 模块定位与核心组成\n\n- 本文件全部为项目 `[自定义]` 业务函数。\n\n"
+        "### 讲解 1｜依赖与调用\n\n"
+        "- **功能简介**：构造客户端并发送请求。\n"
+        "- **存在必要性**：统一重试与异常映射。\n"
+        "- **涉及的类/模块**：`openai`（发大模型请求）、`httpx`。\n\n"
+        "```python\nTIMEOUT = 30\n```\n\n"
+        "## 本文件总结\n\n- 总结。\n",
+        encoding="utf-8",
+    )
+    readme_path = lesson_dir / "README.md"
+    readme_path.write_text(
+        "# Lesson 4\n\n"
+        "## 3. 首次登场实体与前置概念\n\n"
+        "### 3.1 首次登场组件、类、模块与工具\n\n"
+        "- **Pydantic**（校验库）\n"
+        "  - **基本功能**：运行期类型校验。\n"
+        "  - **使用场景**：解析外部输入。\n"
+        "  - **基本使用方法**：`model_validate()`；见 [llm/client.py](./snapshots/llm/client.py.md)。\n",
+        encoding="utf-8",
+    )
+
+    failed = verify_lesson(lesson_dir, tier1_files=["llm/client.py"])
+    assert failed["status"] == "failed"
+    assert len(failed["missing_entity_project_grounding"]) == 1
+    assert failed["missing_entity_project_grounding"][0]["entity"] == "Pydantic"
+    assert len(failed["bare_entity_mentions"]) == 1
+    assert failed["bare_entity_mentions"][0]["bare_entities"] == ["`httpx`"]
+
+

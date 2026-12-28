@@ -43,7 +43,9 @@ if str(_SCRIPTS_DIR) not in sys.path:
 
 from file_scope import classify_repo_file  # noqa: E402
 from symbol_provenance import (  # noqa: E402
+    verify_entity_project_grounding,
     verify_snapshot_block_intros,
+    verify_snapshot_entity_mentions,
     verify_snapshot_provenance,
 )
 
@@ -383,6 +385,7 @@ def verify_lesson(
     shallow_tier1_snapshots: list[dict[str, Any]] = []
     oversized_code_blocks: list[dict[str, Any]] = []
     missing_block_intros: list[dict[str, Any]] = []
+    bare_entity_mentions: list[dict[str, Any]] = []
     untagged_functions: list[dict[str, Any]] = []
     mismatched_function_tags: list[dict[str, Any]] = []
     unmentioned_tier1: list[str] = []
@@ -416,6 +419,9 @@ def verify_lesson(
             missing_block_intros.extend(
                 verify_snapshot_block_intros(snap_text, rel)
             )
+            bare_entity_mentions.extend(
+                verify_snapshot_entity_mentions(snap_text, rel)
+            )
             prov = verify_snapshot_provenance(
                 snap_text,
                 rel,
@@ -433,8 +439,14 @@ def verify_lesson(
             unmentioned_tier2.append(rel)
 
     # Section 7 reading-depth check (applies whenever README.md contains `## 7.`)
+    readme_path = root / "README.md"
     section7_missing_snapshots, section7_missing_depth_labels = _check_section7(
-        root / "README.md", tier1
+        readme_path, tier1
+    )
+    missing_entity_project_grounding = (
+        verify_entity_project_grounding(readme_path.read_text(encoding="utf-8"))
+        if readme_path.is_file()
+        else []
     )
 
     # Git change closure checks (when git_changes provided via --repo)
@@ -478,6 +490,8 @@ def verify_lesson(
             shallow_tier1_snapshots,
             oversized_code_blocks,
             missing_block_intros,
+            bare_entity_mentions,
+            missing_entity_project_grounding,
             untagged_functions,
             mismatched_function_tags,
             unmentioned_tier1,
@@ -503,6 +517,8 @@ def verify_lesson(
         "shallow_tier1_snapshots": shallow_tier1_snapshots,
         "oversized_code_blocks": oversized_code_blocks,
         "missing_block_intros": missing_block_intros,
+        "bare_entity_mentions": bare_entity_mentions,
+        "missing_entity_project_grounding": missing_entity_project_grounding,
         "untagged_functions": untagged_functions,
         "mismatched_function_tags": mismatched_function_tags,
         "unmentioned_tier1": unmentioned_tier1,

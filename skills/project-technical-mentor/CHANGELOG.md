@@ -4,6 +4,21 @@
 
 ---
 
+## [v2.16.0] - 2026-12-28 — 技术实体「本项目问题绑定」与快照防裸报门禁
+
+### 设计动机
+- 实证审计 `ChineseHealthCare` 全部 4 门课与 71 份源码快照发现两类脱离项目场景的高频问题：① 课程正文第 3.1 节「首次登场实体与前置概念」卡片仅有「基本功能 / 使用场景 / 基本使用方法」三栏，模型常把「使用场景」写成通用百科话术（如 Nginx、uv、OpenAI SDK、Pydantic、Fernet 等），未讲清该技术在本项目中具体解决了什么痛点；② 71 份快照共 122 处 `- **涉及的类/模块**：` 中有 12 处直接裸报类名/库名（如 `httpx`、`JsonResponse`、`ListingButton`、`ObjectList`），缺少就地用途与问题绑定说明。
+
+### 核心变更
+- **首次登场实体卡片升级为四要素（`templates/lesson-guide.md`、`templates/feature-guide.md`、`SKILL.md`）**：
+  - 保留「基本功能」「使用场景」「基本使用方法」，强制新增独立子项 **`- **在本项目中解决什么问题**：`**（专项线亦支持 `在本专项中解决什么问题`），要求紧扣本项目真实痛点与不可替代原因，禁止泛化百科话术。
+- **快照「涉及的类/模块」禁止裸报名字（`references/source-grounding-and-commits.md`）**：
+  - 要求每项必须写清「是什么 + 在本段代码解决什么问题」，严禁仅用顿号/逗号罗列裸类名。
+- **新增两项确定性门禁（`scripts/symbol_provenance.py`、`scripts/verify_lesson.py`、`scripts/verify_feature.py`）**：
+  - 新增 `verify_entity_project_grounding()`（输出 `missing_entity_project_grounding`）与 `verify_snapshot_entity_mentions()`（输出 `bare_entity_mentions`）并接入双轨校验脚本；版本水位升级至 `"2.16.0"` 并纳入双轨 `refresh` 审计项。
+
+---
+
 ## [v2.15.0] - 2026-12-23 — 代码快照块前置「功能简介 + 存在必要性」讲解规范与门禁
 
 ### 设计动机

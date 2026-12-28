@@ -371,7 +371,7 @@ def test_feature_track_reference_covers_schema_routing_and_shared_files():
         "features/.manifest.json",
         '"schema_version": 1',
         '"track": "feature"',
-        '"skill_version": "2.15.0"',
+        '"skill_version": "2.16.0"',
         "export_snapshots.py --non-git",
         "[本专项核心]",
         "[非本专项上下文 · 略读]",
@@ -449,7 +449,7 @@ def test_v2_13_zong_fen_zong_and_complex_function_explanation_rules():
     ]:
         assert marker in grounding, f"Missing marker in source-grounding-and-commits.md: {marker}"
 
-    assert "2.15.0" in manifest
+    assert "2.16.0" in manifest
     assert "oversized_code_blocks" in manifest
     assert "oversized_code_blocks" in feature_track
     assert "本模块小结" in lesson_guide
@@ -477,8 +477,8 @@ def test_v2_14_snapshot_function_provenance_rules():
         assert "untagged_functions" in text
         assert "mismatched_function_tags" in text
 
-    assert "2.15.0" in manifest
-    assert "2.15.0" in feature_track
+    assert "2.16.0" in manifest
+    assert "2.16.0" in feature_track
     assert "[v2.14.0]" in changelog
 
 
@@ -497,8 +497,32 @@ def test_v2_15_snapshot_block_intro_and_rationale_rules():
     for text in (skill, grounding, feature_track, manifest, changelog):
         assert "missing_block_intros" in text
 
-    assert "2.15.0" in manifest
-    assert "2.15.0" in feature_track
+    assert "2.16.0" in manifest
+    assert "2.16.0" in feature_track
     assert "[v2.15.0]" in changelog
+
+
+def test_v2_16_project_grounded_entity_explanations_rules():
+    skill = (SKILL_ROOT / "SKILL.md").read_text(encoding="utf-8")
+    grounding = (SKILL_ROOT / "references/source-grounding-and-commits.md").read_text(encoding="utf-8")
+    feature_track = (SKILL_ROOT / "references/feature-track.md").read_text(encoding="utf-8")
+    manifest = (SKILL_ROOT / "references/manifest-and-incremental.md").read_text(encoding="utf-8")
+    lesson_guide = (SKILL_ROOT / "templates/lesson-guide.md").read_text(encoding="utf-8")
+    feature_guide = (SKILL_ROOT / "templates/feature-guide.md").read_text(encoding="utf-8")
+    readme = (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    changelog = (SKILL_ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+
+    for text in (skill, lesson_guide, feature_guide, feature_track, manifest, readme, changelog):
+        assert "在本项目中解决什么问题" in text
+
+    for text in (skill, grounding, feature_track, manifest, changelog):
+        assert "missing_entity_project_grounding" in text
+        assert "bare_entity_mentions" in text
+
+    assert "禁止裸报名字" in grounding
+    assert "2.16.0" in manifest
+    assert "2.16.0" in feature_track
+    assert "[v2.16.0]" in changelog
+
 
 
